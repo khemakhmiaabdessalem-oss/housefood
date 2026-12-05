@@ -7,12 +7,18 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
   <style>
     :root {
       --primary: #d9381e;       /* أحمر طماطم جزائري دافئ */
       --primary-dark: #b02912;
       --secondary: #f59e0b;     /* زعفران / أصفر ذهبي */
       --accent: #ea580c;        /* برتقالي مشهي */
+      --dz-green: #006233;
       --bg: #fffbf7;
       --surface: #ffffff;
       --surface-alt: #fef3e7;
@@ -51,6 +57,10 @@
       font-family: 'Plus Jakarta Sans', 'Cairo', sans-serif;
     }
 
+    .hidden {
+      display: none !important;
+    }
+
     /* Header */
     header {
       position: sticky;
@@ -80,6 +90,7 @@
       font-size: 1.35rem;
       color: var(--primary);
       text-decoration: none;
+      cursor: pointer;
     }
 
     .brand-badge {
@@ -91,6 +102,34 @@
       display: grid;
       place-items: center;
       font-size: 1.2rem;
+    }
+
+    .role-tabs {
+      display: flex;
+      background: var(--surface-alt);
+      padding: 0.25rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      gap: 0.25rem;
+      flex-wrap: wrap;
+    }
+
+    .role-tab {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      padding: 0.42rem 0.85rem;
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .role-tab.active {
+      background: var(--primary);
+      color: #fff;
     }
 
     .nav-actions {
@@ -131,6 +170,12 @@
       background: var(--primary-dark);
     }
 
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
     .cart-count {
       background: var(--secondary);
       color: #1c1917;
@@ -145,7 +190,7 @@
       background: linear-gradient(135deg, rgba(217, 56, 30, 0.95), rgba(234, 88, 12, 0.92)),
                   url('https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1400&q=80') center/cover;
       color: #fff;
-      padding: 2.75rem 1.25rem;
+      padding: 2.5rem 1.25rem;
     }
 
     .hero-inner {
@@ -165,7 +210,7 @@
     }
 
     .hero h1 {
-      font-size: clamp(1.6rem, 3.5vw, 2.5rem);
+      font-size: clamp(1.6rem, 3.5vw, 2.4rem);
       font-weight: 800;
       margin-bottom: 0.5rem;
     }
@@ -202,7 +247,8 @@
     }
 
     .field input,
-    .field select {
+    .field select,
+    .field textarea {
       width: 100%;
       padding: 0.6rem 0.75rem;
       border-radius: 10px;
@@ -218,6 +264,50 @@
       max-width: 1200px;
       margin: 0 auto;
       padding: 2rem 1.25rem;
+    }
+
+    .map-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.75rem;
+    }
+
+    .map-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .radius-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      background: var(--surface-alt);
+      padding: 0.5rem 0.75rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    #searchMap {
+      height: 360px;
+      width: 100%;
+      border-radius: 12px;
+      z-index: 10;
+    }
+
+    #cookPickerMap {
+      height: 260px;
+      width: 100%;
+      border-radius: 12px;
+      z-index: 10;
+      margin: 0.65rem 0;
     }
 
     .categories {
@@ -297,7 +387,7 @@
       position: absolute;
       top: 0.7rem;
       inset-inline-start: 0.7rem;
-      background: rgba(28, 25, 23, 0.82);
+      background: rgba(28, 25, 23, 0.85);
       color: #fff;
       padding: 0.25rem 0.65rem;
       border-radius: 8px;
@@ -356,13 +446,94 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
+      gap: 0.5rem;
+      flex-wrap: wrap;
     }
 
     .price {
-      font-size: 1.1rem;
+      font-size: 1.08rem;
       font-weight: 800;
       color: var(--primary);
+    }
+
+    /* Cook Form & Admin Panels */
+    .panel-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: var(--shadow);
+      margin-bottom: 1.5rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .private-box {
+      background: var(--surface-alt);
+      border: 1px dashed var(--accent);
+      border-radius: 14px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .map-required-box {
+      background: var(--surface-alt);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .map-required-box.error {
+      border-color: var(--primary);
+    }
+
+    .map-required-box.valid {
+      border-color: var(--dz-green);
+    }
+
+    .admin-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin: 1rem 0 1.5rem;
+    }
+
+    .stat-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem;
+    }
+
+    .stat-num {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .admin-item {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 0.9rem;
+      margin-bottom: 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      font-size: 0.86rem;
     }
 
     /* Cart Drawer */
@@ -428,10 +599,18 @@
 <body>
   <header>
     <div class="nav-container">
-      <a href="#" class="brand">
+      <a class="brand" onclick="switchRole('customer')">
         <span class="brand-badge">🍲</span>
         <span id="brandName">DarDz | دار ديزاد</span>
       </a>
+
+      <div class="role-tabs">
+        <button type="button" class="role-tab active" id="tabCustomer" onclick="switchRole('customer')">زبون (تصفح وطلب)</button>
+        <button type="button" class="role-tab" id="tabCook" onclick="switchRole('cook')">طباخة (أضف طبقاً + موقع المطبخ)</button>
+        <button type="button" class="role-tab" id="tabAdmin" onclick="switchRole('admin')">
+          لوحة المسير <span class="cart-count" id="adminCount">0</span>
+        </button>
+      </div>
 
       <div class="nav-actions">
         <button type="button" class="btn" id="langToggle" onclick="toggleLanguage()">FR / عربي</button>
@@ -444,53 +623,226 @@
     </div>
   </header>
 
-  <section class="hero">
-    <div class="hero-inner">
-      <span class="promo-pill" id="promoText">🎁 خصم 20% على أول طلب — كود: ALGERIE2026</span>
-      <h1 id="heroTitle">بنّة الدار الجزائرية توصلك حتى لباب المنزل</h1>
-      <p id="heroSubtitle">اطلب أشهى الأطباق التقليدية والمنزلية المحضّرة بعناية من طباخات محليات في 58 ولاية.</p>
+  <!-- ==================== CUSTOMER VIEW ==================== -->
+  <div id="customerView">
+    <section class="hero">
+      <div class="hero-inner">
+        <span class="promo-pill" id="promoText">🎁 خصم 20% على أول طلب — كود: ALGERIE2026</span>
+        <h1 id="heroTitle">بنّة الدار الجزائرية توصلك حتى لباب المنزل</h1>
+        <p id="heroSubtitle">اطلب أشهى الأطباق التقليدية والمنزلية المحضّرة بعناية من طباخات محليات في 58 ولاية.</p>
 
-      <div class="search-box">
-        <div class="field">
-          <label for="wilayaSelect" id="lblWilaya">الولاية (58 ولاية)</label>
-          <select id="wilayaSelect" onchange="renderDishes()">
-            <option value="all">كل الولايات</option>
-            <option value="16">16 - الجزائر</option>
-            <option value="25">25 - قسنطينة</option>
-            <option value="31">31 - وهران</option>
-            <option value="19">19 - سطيف</option>
-            <option value="23">23 - عنابة</option>
-            <option value="09">09 - البليدة</option>
-          </select>
-        </div>
+        <div class="search-box">
+          <div class="field">
+            <label for="wilayaSelect" id="lblWilaya">الولاية (58 ولاية)</label>
+            <select id="wilayaSelect" onchange="onWilayaChange()">
+              <option value="all">كل الولايات (58 ولاية)</option>
+            </select>
+          </div>
 
-        <div class="field">
-          <label for="radiusSelect" id="lblRadius">نطاق التوصيل</label>
-          <select id="radiusSelect" onchange="renderDishes()">
-            <option value="3">3 km</option>
-            <option value="5" selected>5 km</option>
-            <option value="10">10 km</option>
-          </select>
-        </div>
+          <div class="field">
+            <label for="radiusSelect" id="lblRadius">نطاق التوصيل (أقل من 500 م متاح)</label>
+            <select id="radiusSelect" onchange="onRadiusDropdownChange()">
+              <option value="150">150 m</option>
+              <option value="250" selected>250 m</option>
+              <option value="500">500 m</option>
+              <option value="3000">3 km</option>
+              <option value="5000">5 km</option>
+              <option value="10000">10 km</option>
+            </select>
+          </div>
 
-        <div class="field">
-          <label for="searchInput" id="lblSearch">ابحث عن أكلة أو طباخة</label>
-          <input type="text" id="searchInput" oninput="renderDishes()" placeholder="رشتة، كسكس، شوربة، مقروط..." />
+          <div class="field">
+            <label for="searchInput" id="lblSearch">ابحث عن أكلة أو طباخة</label>
+            <input type="text" id="searchInput" oninput="renderDishes()" placeholder="رشتة، كسكس، شوربة، مقروط..." />
+          </div>
         </div>
       </div>
+    </section>
+
+    <main class="container">
+      <!-- Interactive Map with Sub-500m Radius & Wilaya Zoom -->
+      <section class="map-card">
+        <div class="map-head">
+          <div>
+            <h2 id="mapTitle" style="font-size: 1.1rem; font-weight: 800;">خريطة المطابخ ونطاق البحث (من 50 م إلى 150 كم)</h2>
+            <p style="font-size: 0.8rem; color: var(--text-muted);">اختر ولاية لتنتقل الخريطة إليها مباشرة، أو انقر على الخريطة لتحديد مركز الدائرة</p>
+          </div>
+          <div class="radius-controls">
+            <button type="button" class="btn btn-secondary" onclick="locateCustomerGPS()">📍 موقعي GPS</button>
+            <button type="button" class="btn" id="btnRadiusMode" onclick="toggleRadiusFilter()">الدائرة: متوقفة</button>
+            <span style="font-size: 0.8rem; font-weight: 700;">القطر:</span>
+            <input type="range" id="radiusSlider" min="50" max="150000" step="50" value="250" oninput="updateRadiusMeters(this.value)" style="width: 110px;" />
+            <strong id="radiusBadge" style="font-size: 0.82rem; color: var(--primary); min-width: 58px;">250 م</strong>
+            <input type="number" id="customMetersInput" min="10" max="150000" step="10" value="250" style="width: 72px; padding: 0.3rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.8rem;" />
+            <button type="button" class="btn btn-primary" style="padding: 0.32rem 0.65rem; font-size: 0.78rem;" onclick="applyCustomMeters()">متر</button>
+          </div>
+        </div>
+        <div id="searchMap"></div>
+      </section>
+
+      <div class="categories" id="categoriesBar"></div>
+
+      <div class="section-head">
+        <h2 id="resultsTitle">الأطباق المنزلية المتاحة الآن</h2>
+        <span id="resultsCount" style="color: var(--text-muted); font-size: 0.9rem;"></span>
+      </div>
+
+      <div class="dishes-grid" id="dishesGrid"></div>
+    </main>
+  </div>
+
+  <!-- ==================== COOK VIEW (MANDATORY MAP LOCATION & PRIVATE INFO) ==================== -->
+  <div id="cookView" class="hidden container">
+    <div class="panel-card">
+      <div class="section-head">
+        <div>
+          <h2 style="color: var(--primary);">إضافة طبق جديد وتحديد موقع المطبخ على الخريطة</h2>
+          <p style="font-size: 0.85rem; color: var(--text-muted);">إدخال موقع المطبخ على الخريطة إجباري، ورقم هاتفك ومعلوماتك تظهر للمسير فقط ولا تُمنح للزبائن إلا عند الطلب.</p>
+        </div>
+      </div>
+
+      <form id="addDishForm" onsubmit="handleAddDish(event)">
+        <div class="private-box">
+          <h3 style="font-size: 0.95rem; font-weight: 800; color: var(--accent); margin-bottom: 0.6rem;">
+            🔒 معلومات الطباخة السرية (خاصة بالمسير ولا تُعرض للزبائن إلا عند الطلب)
+          </h3>
+          <div class="grid-3">
+            <div class="field">
+              <label>اسم الطباخة / المؤجرة *</label>
+              <input type="text" id="cookFullName" required placeholder="مثال: أم ياسين" />
+            </div>
+            <div class="field">
+              <label>رقم الهاتف الجزائري *</label>
+              <input type="tel" id="cookPhone" required pattern="^(05|06|07)[0-9]{8}$" placeholder="0550112233" dir="ltr" />
+            </div>
+            <div class="field">
+              <label>ملاحظة للمسير</label>
+              <input type="text" id="cookPrivateNote" placeholder="مثال: متاحة للطلب المسبق قبل 12:00" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 1rem;">
+          <div class="field">
+            <label>اسم الطبق بالعربية *</label>
+            <input type="text" id="dishNameAr" required placeholder="مثال: طاجين زيتون باللحم" />
+          </div>
+          <div class="field">
+            <label>اسم الطبق بالفرنسية *</label>
+            <input type="text" id="dishNameFr" required placeholder="Ex: Tajine Zitoune à la viande" />
+          </div>
+          <div class="field">
+            <label>الولاية (58 ولاية) *</label>
+            <select id="cookWilayaSelect" onchange="centerCookMapOnWilaya()" required></select>
+          </div>
+          <div class="field">
+            <label>التصنيف *</label>
+            <select id="dishCategory">
+              <option value="PATES_TRADITIONNELLES">معكرونة تقليدية (Pâtes traditionnelles)</option>
+              <option value="COUSCOUS">كسكس (Couscous)</option>
+              <option value="SOUPE">حساء وشوربة (Soupes & Chorba)</option>
+              <option value="GRILLADES">مشويات (Grillades)</option>
+              <option value="PATISSERIE_ORIENTALE">حلويات تقليدية (Pâtisserie orientale)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>السعر (DZD) *</label>
+            <input type="number" id="dishPrice" required min="200" placeholder="1200" />
+          </div>
+          <div class="field">
+            <label>مدة التحضير *</label>
+            <input type="text" id="dishPrep" required placeholder="60 min" />
+          </div>
+        </div>
+
+        <!-- Strictly Mandatory Map Location Picker -->
+        <div id="cookMapBox" class="map-required-box error">
+          <div class="map-head" style="margin-bottom: 0.4rem;">
+            <div>
+              <h3 style="font-size: 0.95rem; font-weight: 800;">📍 تحديد موقع المطبخ على الخريطة (إجباري) *</h3>
+              <p id="cookMapStatus" style="font-size: 0.8rem; font-weight: 700; color: var(--primary);">⚠️ يجب النقر على الخريطة أو التقاط GPS لتحديد موقع المطبخ قبل النشر.</p>
+            </div>
+            <button type="button" class="btn btn-secondary" onclick="getCookCurrentGPS()">📍 التقاط موقعي GPS</button>
+          </div>
+
+          <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+            <input type="text" id="cookMapSearch" placeholder="ابحث عن حي أو منطقة داخل الولاية..." style="flex: 1; padding: 0.55rem 0.75rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-family: inherit;" />
+            <button type="button" class="btn btn-secondary" onclick="searchPlaceOnCookMap()">بحث</button>
+          </div>
+
+          <div id="cookPickerMap"></div>
+
+          <div class="grid-3">
+            <div class="field">
+              <label>خط العرض (Latitude) *</label>
+              <input type="text" id="dishLat" readonly required placeholder="إجباري - انقر على الخريطة" />
+            </div>
+            <div class="field">
+              <label>خط الطول (Longitude) *</label>
+              <input type="text" id="dishLng" readonly required placeholder="إجباري - انقر على الخريطة" />
+            </div>
+            <div class="field">
+              <label>الحي / العنوان *</label>
+              <input type="text" id="dishAddress" required placeholder="مثال: حي بومرداس / وسط المدينة" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 1rem;">
+          <div class="field">
+            <label>وصف الطبق بالعربية *</label>
+            <textarea id="dishDescAr" rows="2" required placeholder="صف مكونات الطبق ونكهته المنزلية..."></textarea>
+          </div>
+          <div class="field">
+            <label>وصف الطبق بالفرنسية *</label>
+            <textarea id="dishDescFr" rows="2" required placeholder="Décrivez votre plat maison..."></textarea>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.6rem;">
+          <button type="button" class="btn" onclick="switchRole('customer')">إلغاء</button>
+          <button type="submit" class="btn btn-primary">نشر الطبق الآن</button>
+        </div>
+      </form>
     </div>
-  </section>
+  </div>
 
-  <main class="container">
-    <div class="categories" id="categoriesBar"></div>
+  <!-- ==================== ADMIN VIEW (ALL NEW ENTRIES, PRIVATE PHONES & REQUESTS) ==================== -->
+  <div id="adminView" class="hidden container">
+    <div class="panel-card">
+      <div class="section-head">
+        <div>
+          <h2 style="color: var(--primary);">لوحة المسير — جميع المدخلات، أرقام الطباخات والطلبات</h2>
+          <p style="font-size: 0.85rem; color: var(--text-muted);">كل جديد يظهر هنا فوراً، وأرقام هواتف الطباخات لا تُمنح للزبائن إلا بعد موافقتك.</p>
+        </div>
+        <button type="button" class="btn btn-secondary" onclick="exportAdminJSON()">⬇️ تصدير JSON</button>
+      </div>
 
-    <div class="section-head">
-      <h2 id="resultsTitle">الأطباق المنزلية المتاحة الآن</h2>
-      <span id="resultsCount" style="color: var(--text-muted); font-size: 0.9rem;"></span>
+      <div class="admin-stats">
+        <div class="stat-box">
+          <div style="font-size: 0.8rem; color: var(--text-muted);">إجمالي الأطباق والمطابخ</div>
+          <div class="stat-num" id="statDishesCount">0</div>
+        </div>
+        <div class="stat-box">
+          <div style="font-size: 0.8rem; color: var(--text-muted);">طلبات أرقام الطباخات</div>
+          <div class="stat-num" id="statPhoneReqsCount">0</div>
+        </div>
+        <div class="stat-box">
+          <div style="font-size: 0.8rem; color: var(--text-muted);">الطلبيات المسجلة</div>
+          <div class="stat-num" id="statOrdersCount">0</div>
+        </div>
+      </div>
+
+      <h3 style="font-size: 1rem; font-weight: 800; margin-bottom: 0.6rem;">📞 طلبات الحصول على رقم هاتف الطباخة</h3>
+      <div id="adminPhoneReqsList" style="margin-bottom: 1.5rem;"></div>
+
+      <h3 style="font-size: 1rem; font-weight: 800; margin-bottom: 0.6rem;">🍲 سجل الأطباق ومعلومات الطباخات السرية ومواقع الخريطة</h3>
+      <div id="adminDishesList" style="margin-bottom: 1.5rem;"></div>
+
+      <h3 style="font-size: 1rem; font-weight: 800; margin-bottom: 0.6rem;">🧾 سجل الطلبيات</h3>
+      <div id="adminOrdersList"></div>
     </div>
-
-    <div class="dishes-grid" id="dishesGrid"></div>
-  </main>
+  </div>
 
   <!-- سلة الطلب -->
   <div class="drawer-backdrop" id="cartDrawer" onclick="backdropClose(event)">
@@ -502,7 +854,17 @@
         </div>
         <div id="cartItems"></div>
 
-        <div class="field" style="margin-top: 1rem;">
+        <div class="field" style="margin-top: 0.85rem;">
+          <label for="customerNameInput">الاسم الكامل للزبون *</label>
+          <input type="text" id="customerNameInput" placeholder="مثال: كريم منصور" />
+        </div>
+
+        <div class="field" style="margin-top: 0.65rem;">
+          <label for="customerPhoneInput">رقم الهاتف *</label>
+          <input type="tel" id="customerPhoneInput" placeholder="0660123456" dir="ltr" />
+        </div>
+
+        <div class="field" style="margin-top: 0.85rem;">
           <label for="paymentMethod" id="lblPayment">طريقة الدفع (الجزائر)</label>
           <select id="paymentMethod" onchange="updateCartSummary()">
             <option value="COD">نقداً عند الاستلام (Cash on Delivery)</option>
@@ -547,10 +909,161 @@
   </footer>
 
   <script>
+    const wilayas58 = [
+      { code: "01", ar: "أدرار", fr: "Adrar", lat: 27.8742, lng: -0.2939, zoom: 11 },
+      { code: "02", ar: "الشلف", fr: "Chlef", lat: 36.1652, lng: 1.3345, zoom: 12 },
+      { code: "03", ar: "الأغواط", fr: "Laghouat", lat: 33.8000, lng: 2.8651, zoom: 11 },
+      { code: "04", ar: "أم البواقي", fr: "Oum El Bouaghi", lat: 35.8754, lng: 7.1135, zoom: 12 },
+      { code: "05", ar: "باتنة", fr: "Batna", lat: 35.5559, lng: 6.1741, zoom: 12 },
+      { code: "06", ar: "بجاية", fr: "Béjaïa", lat: 36.7509, lng: 5.0567, zoom: 12 },
+      { code: "07", ar: "بسكرة", fr: "Biskra", lat: 34.8481, lng: 5.7248, zoom: 12 },
+      { code: "08", ar: "بشار", fr: "Béchar", lat: 31.6167, lng: -2.2167, zoom: 11 },
+      { code: "09", ar: "البليدة", fr: "Blida", lat: 36.4700, lng: 2.8277, zoom: 13 },
+      { code: "10", ar: "البويرة", fr: "Bouira", lat: 36.3749, lng: 3.9020, zoom: 12 },
+      { code: "11", ar: "تمنراست", fr: "Tamanrasset", lat: 22.7850, lng: 5.5228, zoom: 11 },
+      { code: "12", ar: "تبسة", fr: "Tébessa", lat: 35.4042, lng: 8.1242, zoom: 12 },
+      { code: "13", ar: "تلمسان", fr: "Tlemcen", lat: 34.8783, lng: -1.3150, zoom: 12 },
+      { code: "14", ar: "تيارت", fr: "Tiaret", lat: 35.3710, lng: 1.3170, zoom: 12 },
+      { code: "15", ar: "تيزي وزو", fr: "Tizi Ouzou", lat: 36.7118, lng: 4.0459, zoom: 12 },
+      { code: "16", ar: "الجزائر", fr: "Alger", lat: 36.7538, lng: 3.0588, zoom: 13 },
+      { code: "17", ar: "الجلفة", fr: "Djelfa", lat: 34.6728, lng: 3.2630, zoom: 11 },
+      { code: "18", ar: "جيجل", fr: "Jijel", lat: 36.8205, lng: 5.7667, zoom: 12 },
+      { code: "19", ar: "سطيف", fr: "Sétif", lat: 36.1898, lng: 5.4108, zoom: 12 },
+      { code: "20", ar: "سعيدة", fr: "Saïda", lat: 34.8303, lng: 0.1517, zoom: 12 },
+      { code: "21", ar: "سكيكدة", fr: "Skikda", lat: 36.8762, lng: 6.9092, zoom: 12 },
+      { code: "22", ar: "سيدي بلعباس", fr: "Sidi Bel Abbès", lat: 35.1899, lng: -0.6308, zoom: 12 },
+      { code: "23", ar: "عنابة", fr: "Annaba", lat: 36.9000, lng: 7.7667, zoom: 13 },
+      { code: "24", ar: "قالمة", fr: "Guelma", lat: 36.4621, lng: 7.4261, zoom: 12 },
+      { code: "25", ar: "قسنطينة", fr: "Constantine", lat: 36.3650, lng: 6.6147, zoom: 13 },
+      { code: "26", ar: "المدية", fr: "Médéa", lat: 36.2642, lng: 2.7539, zoom: 12 },
+      { code: "27", ar: "مستغانم", fr: "Mostaganem", lat: 35.9311, lng: 0.0892, zoom: 12 },
+      { code: "28", ar: "المسيلة", fr: "M'Sila", lat: 35.7058, lng: 4.5419, zoom: 12 },
+      { code: "29", ar: "معسكر", fr: "Mascara", lat: 35.3966, lng: 0.1403, zoom: 12 },
+      { code: "30", ar: "ورقلة", fr: "Ouargla", lat: 31.9493, lng: 5.3250, zoom: 12 },
+      { code: "31", ar: "وهران", fr: "Oran", lat: 35.6971, lng: -0.6308, zoom: 13 },
+      { code: "32", ar: "البيض", fr: "El Bayadh", lat: 33.6832, lng: 1.0193, zoom: 11 },
+      { code: "33", ar: "إليزي", fr: "Illizi", lat: 26.4833, lng: 8.4667, zoom: 11 },
+      { code: "34", ar: "برج بوعريريج", fr: "Bordj Bou Arreridj", lat: 36.0732, lng: 4.7611, zoom: 12 },
+      { code: "35", ar: "بومرداس", fr: "Boumerdès", lat: 36.7664, lng: 3.4772, zoom: 12 },
+      { code: "36", ar: "الطارف", fr: "El Tarf", lat: 36.7672, lng: 8.3138, zoom: 12 },
+      { code: "37", ar: "تندوف", fr: "Tindouf", lat: 27.6711, lng: -8.1474, zoom: 11 },
+      { code: "38", ar: "تيسمسيلت", fr: "Tissemsilt", lat: 35.6072, lng: 1.8108, zoom: 12 },
+      { code: "39", ar: "الوادي", fr: "El Oued", lat: 33.3561, lng: 6.8632, zoom: 12 },
+      { code: "40", ar: "خنشلة", fr: "Khenchela", lat: 35.4358, lng: 7.1433, zoom: 12 },
+      { code: "41", ar: "سوق أهراس", fr: "Souk Ahras", lat: 36.2864, lng: 7.9511, zoom: 12 },
+      { code: "42", ar: "تيبازة", fr: "Tipaza", lat: 36.5897, lng: 2.4475, zoom: 12 },
+      { code: "43", ar: "ميلة", fr: "Mila", lat: 36.4503, lng: 6.2644, zoom: 12 },
+      { code: "44", ar: "عين الدفلى", fr: "Aïn Defla", lat: 36.2640, lng: 1.9679, zoom: 12 },
+      { code: "45", ar: "النعامة", fr: "Naâma", lat: 33.2667, lng: -0.3167, zoom: 11 },
+      { code: "46", ar: "عين تموشنت", fr: "Aïn Témouchent", lat: 35.2975, lng: -1.1404, zoom: 12 },
+      { code: "47", ar: "غرداية", fr: "Ghardaïa", lat: 32.4909, lng: 3.6735, zoom: 12 },
+      { code: "48", ar: "غليزان", fr: "Relizane", lat: 35.7373, lng: 0.5560, zoom: 12 },
+      { code: "49", ar: "تيميمون", fr: "Timimoun", lat: 29.2639, lng: 0.2310, zoom: 11 },
+      { code: "50", ar: "برج باجي مختار", fr: "Bordj Badji Mokhtar", lat: 21.3275, lng: 0.9553, zoom: 11 },
+      { code: "51", ar: "أولاد جلال", fr: "Ouled Djellal", lat: 34.4333, lng: 5.0667, zoom: 12 },
+      { code: "52", ar: "بني عباس", fr: "Béni Abbès", lat: 30.1322, lng: -2.1667, zoom: 11 },
+      { code: "53", ar: "عين صالح", fr: "In Salah", lat: 27.1935, lng: 2.4607, zoom: 11 },
+      { code: "54", ar: "عين قزام", fr: "In Guezzam", lat: 19.5667, lng: 5.7667, zoom: 11 },
+      { code: "55", ar: "تقرت", fr: "Touggourt", lat: 33.1053, lng: 6.0580, zoom: 12 },
+      { code: "56", ar: "جانت", fr: "Djanet", lat: 24.5542, lng: 9.4844, zoom: 11 },
+      { code: "57", ar: "المغير", fr: "El M'Ghair", lat: 33.9500, lng: 5.9242, zoom: 12 },
+      { code: "58", ar: "المنيعة", fr: "El Meniaa", lat: 30.5792, lng: 2.8792, zoom: 12 }
+    ];
+
+    const defaultDishes = [
+      {
+        id: 1,
+        name_ar: 'رشتة عاصمية بالدجاج والحمص',
+        name_fr: 'Rechta algéroise au poulet & pois chiches',
+        desc_ar: 'رشتة منزلية رقيقة بمرق أبيض بالقرفة والحمص واللفت.',
+        desc_fr: 'Pâtes fines maison en sauce blanche à la cannelle, pois chiches et navets.',
+        chef_ar: 'أم ياسين — الجزائر (16)',
+        chef_fr: 'Oum Yacine — Alger (16)',
+        cookName: 'أم ياسين',
+        cookPhone: '0551122334',
+        cookNote: 'تحضير يومي طازج',
+        address: 'باب الوادي / الجزائر',
+        wilaya: '16',
+        category: 'PATES_TRADITIONNELLES',
+        price: 1200,
+        prep: '90 min',
+        rating: '4.9',
+        lat: 36.7538,
+        lng: 3.0588,
+        img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80'
+      },
+      {
+        id: 2,
+        name_ar: 'كسكس قسنطيني باللحم والخضار',
+        name_fr: 'Couscous constantinois à la viande & légumes',
+        desc_ar: 'كسكس مفتول يدوياً مع مرق غني بالخضار الموسمية واللحم.',
+        desc_fr: 'Couscous roulé à la main avec sauce savoureuse aux légumes de saison.',
+        chef_ar: 'خالة مريم — قسنطينة (25)',
+        chef_fr: 'Khalti Meriem — Constantine (25)',
+        cookName: 'خالة مريم',
+        cookPhone: '0662233445',
+        cookNote: 'توصيل سريع داخل قسنطينة',
+        address: 'سيدي مبروك / قسنطينة',
+        wilaya: '25',
+        category: 'COUSCOUS',
+        price: 1500,
+        prep: '120 min',
+        rating: '4.8',
+        lat: 36.3650,
+        lng: 6.6147,
+        img: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80'
+      },
+      {
+        id: 3,
+        name_ar: 'شوربة فريك باللحم والنعناع',
+        name_fr: 'Chorba frik à la viande & menthe',
+        desc_ar: 'شوربة فريك محمص تقليدية بنكهة الكزبرة والنعناع المجفف.',
+        desc_fr: 'Soupe traditionnelle au frik grillé parfumée à la coriandre et menthe.',
+        chef_ar: 'أم أنس — وهران (31)',
+        chef_fr: 'Oum Anes — Oran (31)',
+        cookName: 'أم أنس',
+        cookPhone: '0773344556',
+        cookNote: 'متاحة للطلب اليومي',
+        address: 'العقيد لطفي / وهران',
+        wilaya: '31',
+        category: 'SOUPE',
+        price: 850,
+        prep: '60 min',
+        rating: '4.9',
+        lat: 35.6971,
+        lng: -0.6308,
+        img: 'https://images.unsplash.com/photo-1603105037880-880cd4edfb0d?auto=format&fit=crop&w=800&q=80'
+      },
+      {
+        id: 4,
+        name_ar: 'مقروط اللوز بالعسل والحبة السوداء',
+        name_fr: 'Makrout aux amandes, miel & graines de nigelle',
+        desc_ar: 'مقروط منزلي مقلي بعناية ومغمّس في عسل طبيعي.',
+        desc_fr: 'Pâtisserie maison à la semoule et amandes trempée au miel.',
+        chef_ar: 'أم نسيم — سطيف (19)',
+        chef_fr: 'Oum Nessim — Sétif (19)',
+        cookName: 'أم نسيم',
+        cookPhone: '0554455667',
+        cookNote: 'علب هدايا ومناسبات',
+        address: 'الهضاب / سطيف',
+        wilaya: '19',
+        category: 'PATISSERIE_ORIENTALE',
+        price: 1800,
+        prep: '75 min',
+        rating: '5.0',
+        lat: 36.1898,
+        lng: 5.4108,
+        img: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80'
+      }
+    ];
+
     const state = {
       lang: 'ar',
       category: 'ALL',
-      cart: []
+      cart: [],
+      dishes: JSON.parse(localStorage.getItem('dardz_dishes')) || defaultDishes,
+      phoneRequests: JSON.parse(localStorage.getItem('dardz_phone_requests')) || [],
+      orders: JSON.parse(localStorage.getItem('dardz_orders')) || []
     };
 
     const categories = [
@@ -562,69 +1075,6 @@
       { id: 'PATISSERIE_ORIENTALE', ar: 'حلويات تقليدية', fr: 'Pâtisserie orientale' }
     ];
 
-    const dishes = [
-      {
-        id: 1,
-        name_ar: 'رشتة عاصمية بالدجاج والحمص',
-        name_fr: 'Rechta algéroise au poulet & pois chiches',
-        desc_ar: 'رشتة منزلية رقيقة بمرق أبيض بالقرفة والحمص واللفت.',
-        desc_fr: 'Pâtes fines maison en sauce blanche à la cannelle, pois chiches et navets.',
-        chef_ar: 'أم ياسين — الجزائر (16)',
-        chef_fr: 'Oum Yacine — Alger (16)',
-        wilaya: '16',
-        category: 'PATES_TRADITIONNELLES',
-        price: 1200,
-        prep: '90 min',
-        rating: '4.9',
-        img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80'
-      },
-      {
-        id: 2,
-        name_ar: 'كسكس قسنطيني باللحم والخضار',
-        name_fr: 'Couscous constantinois à la viande & légumes',
-        desc_ar: 'كسكس مفتول يدوياً مع مرق غني بالخضار الموسمية واللحم.',
-        desc_fr: 'Couscous roulé à la main avec sauce savoureuse aux légumes de saison.',
-        chef_ar: 'خالة مريم — قسنطينة (25)',
-        chef_fr: 'Khalti Meriem — Constantine (25)',
-        wilaya: '25',
-        category: 'COUSCOUS',
-        price: 1500,
-        prep: '120 min',
-        rating: '4.8',
-        img: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80'
-      },
-      {
-        id: 3,
-        name_ar: 'شوربة فريك باللحم والنعناع',
-        name_fr: 'Chorba frik à la viande & menthe',
-        desc_ar: 'شوربة فريك محمص تقليدية بنكهة الكزبرة والنعناع المجفف.',
-        desc_fr: 'Soupe traditionnelle au frik grillé parfumée à la coriandre et menthe.',
-        chef_ar: 'أم أنس — وهران (31)',
-        chef_fr: 'Oum Anes — Oran (31)',
-        wilaya: '31',
-        category: 'SOUPE',
-        price: 850,
-        prep: '60 min',
-        rating: '4.9',
-        img: 'https://images.unsplash.com/photo-1603105037880-880cd4edfb0d?auto=format&fit=crop&w=800&q=80'
-      },
-      {
-        id: 4,
-        name_ar: 'مقروط اللوز بالعسل والحبة السوداء',
-        name_fr: 'Makrout aux amandes, miel & graines de nigelle',
-        desc_ar: 'مقروط منزلي مقلي بعناية ومغمّس في عسل طبيعي.',
-        desc_fr: 'Pâtisserie maison à la semoule et amandes trempée au miel.',
-        chef_ar: 'أم نسيم — سطيف (19)',
-        chef_fr: 'Oum Nessim — Sétif (19)',
-        wilaya: '19',
-        category: 'PATISSERIE_ORIENTALE',
-        price: 1800,
-        prep: '75 min',
-        rating: '5.0',
-        img: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80'
-      }
-    ];
-
     const i18n = {
       ar: {
         brand: 'DarDz | دار ديزاد',
@@ -632,11 +1082,12 @@
         heroTitle: 'بنّة الدار الجزائرية توصلك حتى لباب المنزل',
         heroSub: 'اطلب أشهى الأطباق التقليدية والمنزلية المحضّرة بعناية من طباخات محليات في 58 ولاية.',
         lblWilaya: 'الولاية (58 ولاية)',
-        lblRadius: 'نطاق التوصيل',
+        lblRadius: 'نطاق التوصيل (أقل من 500 م متاح)',
         lblSearch: 'ابحث عن أكلة أو طباخة',
         searchPlaceholder: 'رشتة، كسكس، شوربة، مقروط...',
         resultsTitle: 'الأطباق المنزلية المتاحة الآن',
         addBtn: '+ أضف للسلة',
+        reqPhoneBtn: 'طلب الرقم',
         cartLabel: 'السلة',
         drawerTitle: 'سلة الطلب',
         subtotal: 'المجموع الفرعي',
@@ -653,11 +1104,12 @@
         heroTitle: 'Le goût de la cuisine maison algérienne chez vous',
         heroSub: 'Commandez des plats traditionnels et faits maison préparés par des cuisinières locales dans les 58 wilayas.',
         lblWilaya: 'Wilaya (58 wilayas)',
-        lblRadius: 'Rayon de livraison',
+        lblRadius: 'Rayon de livraison (< 500 m dispo)',
         lblSearch: 'Rechercher un plat ou une cuisinière',
         searchPlaceholder: 'Rechta, Couscous, Chorba, Makrout...',
         resultsTitle: 'Plats maison disponibles',
         addBtn: '+ Ajouter',
+        reqPhoneBtn: 'Demander N°',
         cartLabel: 'Panier',
         drawerTitle: 'Votre panier',
         subtotal: 'Sous-total',
@@ -669,6 +1121,407 @@
         prepLabel: 'Préparation :'
       }
     };
+
+    let searchMap, searchMarkers, searchCircle;
+    let cookMap, cookMarker;
+    let searchCenter = [36.3650, 6.6147];
+    let searchRadiusMeters = 250;
+    let isRadiusActive = false;
+
+    function saveState() {
+      localStorage.setItem('dardz_dishes', JSON.stringify(state.dishes));
+      localStorage.setItem('dardz_phone_requests', JSON.stringify(state.phoneRequests));
+      localStorage.setItem('dardz_orders', JSON.stringify(state.orders));
+      updateAdminBadge();
+    }
+
+    function updateAdminBadge() {
+      const pending = state.phoneRequests.filter(r => r.status === 'pending').length;
+      document.getElementById('adminCount').textContent = pending + state.dishes.length;
+    }
+
+    function formatDistance(meters) {
+      if (meters < 1000) return `${meters} م`;
+      const km = meters / 1000;
+      return `${Number.isInteger(km) ? km : km.toFixed(2)} كم`;
+    }
+
+    function populateWilayasSelects() {
+      const wSelect = document.getElementById('wilayaSelect');
+      const cSelect = document.getElementById('cookWilayaSelect');
+      wilayas58.forEach(w => {
+        const label = `${w.code} - ${w.ar} (${w.fr})`;
+        wSelect.innerHTML += `<option value="${w.code}">${label}</option>`;
+        cSelect.innerHTML += `<option value="${w.code}">${label}</option>`;
+      });
+    }
+
+    function initSearchMap() {
+      searchMap = L.map('searchMap').setView([35.5, 3.5], 6);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap | DarDz'
+      }).addTo(searchMap);
+      searchMarkers = L.layerGroup().addTo(searchMap);
+
+      searchMap.on('click', (e) => {
+        searchCenter = [e.latlng.lat, e.latlng.lng];
+        isRadiusActive = true;
+        updateRadiusModeUI();
+        drawSearchCircle();
+        renderDishes();
+      });
+
+      updateMapMarkers(state.dishes);
+    }
+
+    function onWilayaChange() {
+      const code = document.getElementById('wilayaSelect').value;
+      if (code === 'all') {
+        searchMap.setView([35.5, 3.5], 6);
+        document.getElementById('mapTitle').textContent = 'خريطة المطابخ ونطاق البحث (من 50 م إلى 150 كم)';
+      } else {
+        const w = wilayas58.find(item => item.code === code);
+        if (w) {
+          searchCenter = [w.lat, w.lng];
+          searchMap.flyTo([w.lat, w.lng], w.zoom, { duration: 0.85 });
+          document.getElementById('mapTitle').textContent = `خريطة ولاية ${w.code} - ${w.ar} (${w.fr})`;
+          if (isRadiusActive) drawSearchCircle();
+        }
+      }
+      renderDishes();
+    }
+
+    function onRadiusDropdownChange() {
+      const val = parseInt(document.getElementById('radiusSelect').value);
+      document.getElementById('radiusSlider').value = val;
+      updateRadiusMeters(val);
+    }
+
+    function toggleRadiusFilter() {
+      isRadiusActive = !isRadiusActive;
+      updateRadiusModeUI();
+      if (isRadiusActive) {
+        drawSearchCircle();
+      } else if (searchCircle) {
+        searchMap.removeLayer(searchCircle);
+      }
+      renderDishes();
+    }
+
+    function updateRadiusModeUI() {
+      const btn = document.getElementById('btnRadiusMode');
+      if (isRadiusActive) {
+        btn.className = 'btn btn-primary';
+        btn.textContent = 'الدائرة: مفعّلة';
+      } else {
+        btn.className = 'btn';
+        btn.textContent = 'الدائرة: متوقفة';
+      }
+    }
+
+    function drawSearchCircle() {
+      if (searchCircle) searchMap.removeLayer(searchCircle);
+      searchCircle = L.circle(searchCenter, {
+        color: '#d9381e',
+        fillColor: '#f59e0b',
+        fillOpacity: 0.22,
+        radius: searchRadiusMeters
+      }).addTo(searchMap);
+      if (searchRadiusMeters < 500 && searchMap.getZoom() < 16) {
+        searchMap.setZoom(17);
+      }
+    }
+
+    function updateRadiusMeters(val) {
+      searchRadiusMeters = Math.max(10, parseInt(val));
+      document.getElementById('radiusBadge').textContent = formatDistance(searchRadiusMeters);
+      document.getElementById('customMetersInput').value = searchRadiusMeters;
+      isRadiusActive = true;
+      updateRadiusModeUI();
+      drawSearchCircle();
+      renderDishes();
+    }
+
+    function applyCustomMeters() {
+      const val = parseInt(document.getElementById('customMetersInput').value);
+      if (!val || val < 10) return;
+      document.getElementById('radiusSlider').value = Math.min(150000, val);
+      updateRadiusMeters(val);
+    }
+
+    function locateCustomerGPS() {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(pos => {
+          searchCenter = [pos.coords.latitude, pos.coords.longitude];
+          isRadiusActive = true;
+          updateRadiusModeUI();
+          searchMap.flyTo(searchCenter, searchRadiusMeters < 500 ? 17 : 14, { duration: 0.85 });
+          drawSearchCircle();
+          renderDishes();
+        }, () => alert('يرجى تفعيل صلاحية الموقع GPS في المتصفح.'));
+      }
+    }
+
+    function getDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+      return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+    }
+
+    function updateMapMarkers(list) {
+      if (!searchMarkers) return;
+      searchMarkers.clearLayers();
+      list.forEach(d => {
+        if (typeof d.lat !== 'number' || typeof d.lng !== 'number') return;
+        const m = L.marker([d.lat, d.lng]).addTo(searchMarkers);
+        m.bindPopup(`<strong>${state.lang === 'ar' ? d.name_ar : d.name_fr}</strong><br>${d.price} DZD`);
+      });
+    }
+
+    // Cook Map Picker (Mandatory)
+    function initCookMap() {
+      if (cookMap) {
+        setTimeout(() => cookMap.invalidateSize(), 200);
+        centerCookMapOnWilaya();
+        return;
+      }
+      cookMap = L.map('cookPickerMap').setView([36.3650, 6.6147], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(cookMap);
+
+      cookMap.on('click', (e) => {
+        setCookMarker(e.latlng.lat, e.latlng.lng);
+      });
+    }
+
+    function setCookMarker(lat, lng) {
+      document.getElementById('dishLat').value = lat.toFixed(6);
+      document.getElementById('dishLng').value = lng.toFixed(6);
+      const box = document.getElementById('cookMapBox');
+      const status = document.getElementById('cookMapStatus');
+      box.className = 'map-required-box valid';
+      status.style.color = 'var(--dz-green)';
+      status.textContent = `✅ تم تحديد موقع المطبخ (${lat.toFixed(5)}, ${lng.toFixed(5)}) — يمكنك سحب الدبوس لتعديله.`;
+
+      if (cookMarker) cookMap.removeLayer(cookMarker);
+      cookMarker = L.marker([lat, lng], { draggable: true }).addTo(cookMap);
+      cookMarker.on('dragend', (ev) => {
+        const p = ev.target.getLatLng();
+        document.getElementById('dishLat').value = p.lat.toFixed(6);
+        document.getElementById('dishLng').value = p.lng.toFixed(6);
+      });
+    }
+
+    function centerCookMapOnWilaya() {
+      const code = document.getElementById('cookWilayaSelect').value;
+      const w = wilayas58.find(item => item.code === code);
+      if (w && cookMap) {
+        cookMap.flyTo([w.lat, w.lng], w.zoom, { duration: 0.8 });
+      }
+    }
+
+    function getCookCurrentGPS() {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(pos => {
+          cookMap.flyTo([pos.coords.latitude, pos.coords.longitude], 17, { duration: 0.8 });
+          setCookMarker(pos.coords.latitude, pos.coords.longitude);
+        }, () => alert('يرجى النقر مباشرة على الخريطة لتحديد موقع المطبخ.'));
+      }
+    }
+
+    async function searchPlaceOnCookMap() {
+      const q = document.getElementById('cookMapSearch').value.trim();
+      if (!q) return;
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q + ', Algeria')}&limit=1`);
+        const data = await res.json();
+        if (data && data.length > 0) {
+          const lat = parseFloat(data[0].lat);
+          const lon = parseFloat(data[0].lon);
+          cookMap.flyTo([lat, lon], 16, { duration: 0.8 });
+          setCookMarker(lat, lon);
+        }
+      } catch (_) {}
+    }
+
+    function handleAddDish(e) {
+      e.preventDefault();
+      const latRaw = document.getElementById('dishLat').value.trim();
+      const lngRaw = document.getElementById('dishLng').value.trim();
+      const latVal = parseFloat(latRaw);
+      const lngVal = parseFloat(lngRaw);
+
+      if (!latRaw || !lngRaw || isNaN(latVal) || isNaN(lngVal)) {
+        const box = document.getElementById('cookMapBox');
+        box.className = 'map-required-box error';
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        alert('إجباري: يجب تحديد موقع المطبخ على الخريطة قبل نشر الطبق!');
+        return;
+      }
+
+      const wCode = document.getElementById('cookWilayaSelect').value;
+      const wObj = wilayas58.find(item => item.code === wCode);
+      const cookName = document.getElementById('cookFullName').value.trim();
+
+      const newDish = {
+        id: Date.now(),
+        name_ar: document.getElementById('dishNameAr').value.trim(),
+        name_fr: document.getElementById('dishNameFr').value.trim(),
+        desc_ar: document.getElementById('dishDescAr').value.trim(),
+        desc_fr: document.getElementById('dishDescFr').value.trim(),
+        chef_ar: `${cookName} — ${wObj.ar} (${wObj.code})`,
+        chef_fr: `${cookName} — ${wObj.fr} (${wObj.code})`,
+        cookName,
+        cookPhone: document.getElementById('cookPhone').value.trim(),
+        cookNote: document.getElementById('cookPrivateNote').value.trim() || 'لا توجد ملاحظات',
+        address: document.getElementById('dishAddress').value.trim(),
+        wilaya: wCode,
+        category: document.getElementById('dishCategory').value,
+        price: parseInt(document.getElementById('dishPrice').value),
+        prep: document.getElementById('dishPrep').value.trim() || '60 min',
+        rating: '5.0',
+        lat: latVal,
+        lng: lngVal,
+        img: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80'
+      };
+
+      state.dishes.unshift(newDish);
+      saveState();
+      e.target.reset();
+      if (cookMarker) cookMap.removeLayer(cookMarker);
+      document.getElementById('cookMapBox').className = 'map-required-box error';
+      document.getElementById('cookMapStatus').style.color = 'var(--primary)';
+      document.getElementById('cookMapStatus').textContent = '⚠️ يجب النقر على الخريطة أو التقاط GPS لتحديد موقع المطبخ قبل النشر.';
+
+      alert('تم حفظ الطبق وموقع الخريطة ومعلومات الطباخة السرية! ستظهر كافة البيانات في لوحة المسير.');
+      switchRole('admin');
+    }
+
+    function requestCookPhone(dishId) {
+      const dish = state.dishes.find(d => d.id === dishId);
+      if (!dish) return;
+      const reqName = prompt('أدخل اسمك لطلب رقم الطباخة عبر المسير:');
+      if (!reqName) return;
+      const reqPhone = prompt('أدخل رقم هاتفك للتواصل:');
+      if (!reqPhone) return;
+
+      state.phoneRequests.unshift({
+        id: Date.now(),
+        dishId: dish.id,
+        dishName: dish.name_ar,
+        cookName: dish.cookName || dish.chef_ar,
+        cookPhone: dish.cookPhone || 'غير مسجل',
+        reqName,
+        reqPhone,
+        status: 'pending'
+      });
+      saveState();
+      alert('تم إرسال طلب الرقم إلى المسير. لن يُمنح رقم الطباخة إلا بعد موافقة المسير.');
+    }
+
+    function renderAdminDashboard() {
+      document.getElementById('statDishesCount').textContent = state.dishes.length;
+      document.getElementById('statPhoneReqsCount').textContent = state.phoneRequests.length;
+      document.getElementById('statOrdersCount').textContent = state.orders.length;
+
+      const reqsEl = document.getElementById('adminPhoneReqsList');
+      if (state.phoneRequests.length === 0) {
+        reqsEl.innerHTML = `<p style="font-size:0.85rem; color:var(--text-muted);">لا توجد طلبات أرقام حالياً.</p>`;
+      } else {
+        reqsEl.innerHTML = state.phoneRequests.map(r => `
+          <div class="admin-item">
+            <div>
+              <strong>الطبق:</strong> ${r.dishName} | <strong>الطالب:</strong> ${r.reqName} (<span dir="ltr">${r.reqPhone}</span>)<br>
+              <strong style="color:var(--primary);">الطباخة:</strong> ${r.cookName} — <strong>رقم الهاتف (سري):</strong> <span dir="ltr" style="font-weight:800; color:var(--primary);">${r.cookPhone}</span>
+            </div>
+            <div>
+              ${r.status === 'pending'
+                ? `<button type="button" class="btn btn-primary" onclick="approvePhoneReq(${r.id})">منح الرقم</button>`
+                : `<span style="color:var(--dz-green); font-weight:800;">تم المنح ✓</span>`
+              }
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const dishesEl = document.getElementById('adminDishesList');
+      dishesEl.innerHTML = state.dishes.map(d => `
+        <div class="admin-item">
+          <div>
+            <strong>${d.name_ar}</strong> (${d.wilaya}) — <strong>${d.price} DZD</strong><br>
+            <span style="color:var(--accent); font-weight:700;">معلومات الطباخة (سري):</span> ${d.cookName || d.chef_ar} | هاتف: <strong dir="ltr" style="color:var(--primary);">${d.cookPhone || '—'}</strong> | ملاحظة: ${d.cookNote || '—'}<br>
+            <span style="color:var(--text-muted);">الموقع: ${d.address || ''} (${d.lat}, ${d.lng})</span>
+          </div>
+          <button type="button" class="btn" onclick="deleteDish(${d.id})">حذف</button>
+        </div>
+      `).join('');
+
+      const ordersEl = document.getElementById('adminOrdersList');
+      if (state.orders.length === 0) {
+        ordersEl.innerHTML = `<p style="font-size:0.85rem; color:var(--text-muted);">لا توجد طلبيات بعد.</p>`;
+      } else {
+        ordersEl.innerHTML = state.orders.map(o => `
+          <div class="admin-item">
+            <div>
+              <strong>الزبون:</strong> ${o.customerName} (<span dir="ltr">${o.customerPhone}</span>) — <strong>الدفع:</strong> ${o.paymentMethod}<br>
+              <span style="color:var(--text-muted);">${o.itemsSummary}</span>
+            </div>
+            <strong style="color:var(--primary);">${o.total}</strong>
+          </div>
+        `).join('');
+      }
+    }
+
+    function approvePhoneReq(id) {
+      const r = state.phoneRequests.find(item => item.id === id);
+      if (!r) return;
+      r.status = 'approved';
+      saveState();
+      renderAdminDashboard();
+      alert(`تمت الموافقة. رقم الطباخة (${r.cookName}): ${r.cookPhone}`);
+    }
+
+    function deleteDish(id) {
+      if (!confirm('هل تريد حذف هذا الطبق؟')) return;
+      state.dishes = state.dishes.filter(d => d.id !== id);
+      saveState();
+      renderAdminDashboard();
+      renderDishes();
+    }
+
+    function exportAdminJSON() {
+      const blob = new Blob([JSON.stringify({ dishes: state.dishes, phoneRequests: state.phoneRequests, orders: state.orders }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'dardz-admin-data.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function switchRole(role) {
+      document.getElementById('customerView').classList.toggle('hidden', role !== 'customer');
+      document.getElementById('cookView').classList.toggle('hidden', role !== 'cook');
+      document.getElementById('adminView').classList.toggle('hidden', role !== 'admin');
+
+      document.getElementById('tabCustomer').classList.toggle('active', role === 'customer');
+      document.getElementById('tabCook').classList.toggle('active', role === 'cook');
+      document.getElementById('tabAdmin').classList.toggle('active', role === 'admin');
+
+      if (role === 'customer') {
+        renderDishes();
+        setTimeout(() => searchMap.invalidateSize(), 200);
+      } else if (role === 'cook') {
+        initCookMap();
+      } else if (role === 'admin') {
+        renderAdminDashboard();
+      }
+    }
 
     function toggleLanguage() {
       state.lang = state.lang === 'ar' ? 'fr' : 'ar';
@@ -728,12 +1581,13 @@
       const query = document.getElementById('searchInput').value.trim().toLowerCase();
       const t = i18n[state.lang];
 
-      const filtered = dishes.filter(d => {
+      const filtered = state.dishes.filter(d => {
         const matchWilaya = wilaya === 'all' || d.wilaya === wilaya;
         const matchCat = state.category === 'ALL' || d.category === state.category;
         const text = `${d.name_ar} ${d.name_fr} ${d.chef_ar} ${d.chef_fr}`.toLowerCase();
         const matchQuery = !query || text.includes(query);
-        return matchWilaya && matchCat && matchQuery;
+        const matchRadius = !isRadiusActive || (typeof d.lat === 'number' && getDistanceMeters(searchCenter[0], searchCenter[1], d.lat, d.lng) <= searchRadiusMeters);
+        return matchWilaya && matchCat && matchQuery && matchRadius;
       });
 
       document.getElementById('resultsCount').textContent = `${filtered.length}`;
@@ -752,19 +1606,24 @@
             <p class="dish-desc">${state.lang === 'ar' ? d.desc_ar : d.desc_fr}</p>
             <div class="dish-meta">
               <span>Halal • Maison</span>
-              <span>DZD</span>
+              <span>🔒 الرقم عبر المسير</span>
             </div>
           </div>
           <div class="dish-footer">
             <span class="price">${d.price} DZD</span>
-            <button type="button" class="btn btn-primary" onclick="addToCart(${d.id})">${t.addBtn}</button>
+            <div style="display:flex; gap:0.4rem;">
+              <button type="button" class="btn btn-secondary" onclick="requestCookPhone(${d.id})">${t.reqPhoneBtn}</button>
+              <button type="button" class="btn btn-primary" onclick="addToCart(${d.id})">${t.addBtn}</button>
+            </div>
           </div>
         </article>
       `).join('');
+
+      updateMapMarkers(filtered);
     }
 
     function addToCart(dishId) {
-      const dish = dishes.find(d => d.id === dishId);
+      const dish = state.dishes.find(d => d.id === dishId);
       if (!dish) return;
       const existing = state.cart.find(item => item.id === dishId);
       if (existing) {
@@ -835,8 +1694,22 @@
 
     function checkoutOrder() {
       if (state.cart.length === 0) return;
+      const customerName = document.getElementById('customerNameInput').value.trim() || 'زبون';
+      const customerPhone = document.getElementById('customerPhoneInput').value.trim() || 'غير مدخل';
       const method = document.getElementById('paymentMethod').value;
       const total = document.getElementById('totalVal').textContent;
+      const itemsSummary = state.cart.map(i => `${i.name_ar} ×${i.qty}`).join('، ');
+
+      state.orders.unshift({
+        id: Date.now(),
+        customerName,
+        customerPhone,
+        paymentMethod: method,
+        total,
+        itemsSummary
+      });
+      saveState();
+
       alert(
         state.lang === 'ar'
           ? `تم تسجيل طلبك بنجاح! الإجمالي: ${total} عبر (${method}).`
@@ -847,10 +1720,13 @@
       closeCart();
     }
 
+    populateWilayasSelects();
+    initSearchMap();
     applyTranslations();
     renderCategories();
     renderDishes();
     updateCartSummary();
+    updateAdminBadge();
   </script>
 </body>
 </html>

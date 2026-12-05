@@ -1,154 +1,856 @@
--- تفعيل ملحقات PostGIS و UUID
-CREATE EXTENSION IF NOT EXISTS postgis;
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DarDz | أكلات منزلية جزائرية أصيلة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #d9381e;       /* أحمر طماطم جزائري دافئ */
+      --primary-dark: #b02912;
+      --secondary: #f59e0b;     /* زعفران / أصفر ذهبي */
+      --accent: #ea580c;        /* برتقالي مشهي */
+      --bg: #fffbf7;
+      --surface: #ffffff;
+      --surface-alt: #fef3e7;
+      --text: #1c1917;
+      --text-muted: #57534e;
+      --border: #e7e5e4;
+      --shadow: 0 10px 25px -5px rgba(28, 25, 23, 0.08);
+      --radius: 16px;
+    }
 
--- أنواع تعدادية مخصصة للسوق الجزائري
-CREATE TYPE user_role AS ENUM ('CLIENT', 'CUISINIERE', 'LIVREUR', 'ADMIN');
-CREATE TYPE spice_level AS ENUM ('DOUX', 'MOYEN', 'EPICE');
-CREATE TYPE dish_category AS ENUM (
-  'SOUPE', 'PATES_TRADITIONNELLES', 'COUSCOUS', 'GRILLADES',
-  'PATISSERIE_VIENNOISERIE', 'PATISSERIE_ORIENTALE', 'BOISSONS',
-  'RAMADAN', 'AID', 'FETES', 'SANTE_DIET', 'VEGETARIEN', 'ENFANTS'
-);
-CREATE TYPE payment_method AS ENUM ('CASH_ON_DELIVERY', 'BARIDIMOB', 'SATIM_CIB_EDAHABIA', 'WALLET');
-CREATE TYPE order_status AS ENUM (
-  'PENDING', 'ACCEPTED', 'PREPARING', 'READY',
-  'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REJECTED'
-);
+    [data-theme="dark"] {
+      --bg: #12100e;
+      --surface: #1c1917;
+      --surface-alt: #292524;
+      --text: #fafaf9;
+      --text-muted: #a8a29e;
+      --border: #292524;
+      --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
+    }
 
--- جدول المستخدمين والتحقق (+213 و KYC)
-CREATE TABLE users (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  phone_e164 VARCHAR(16) NOT NULL UNIQUE, -- مثال: +213550123456
-  is_phone_verified BOOLEAN NOT NULL DEFAULT FALSE,
-  full_name VARCHAR(150) NOT NULL,
-  email VARCHAR(255) UNIQUE,
-  role user_role NOT NULL DEFAULT 'CLIENT',
-  preferred_lang VARCHAR(2) NOT NULL DEFAULT 'ar' CHECK (preferred_lang IN ('ar', 'fr')),
-  loyalty_points INTEGER NOT NULL DEFAULT 0,
-  wallet_balance_dzd INTEGER NOT NULL DEFAULT 0, -- يُخزن بالسنتيم أو الدينار الصحيح حسب الاتفاق؛ هنا DZD صحيح
-  is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
--- ملف الطباخة المنزلية وإعدادات المطبخ الجغرافية
-CREATE TABLE cuisiniere_profiles (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  user_id UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-  kitchen_name_ar VARCHAR(150) NOT NULL,
-  kitchen_name_fr VARCHAR(150) NOT NULL,
-  wilaya_code VARCHAR(2) NOT NULL, -- من 01 إلى 58
-  commune_name VARCHAR(120) NOT NULL,
-  address_line TEXT NOT NULL,
-  location GEOGRAPHY(POINT, 4326) NOT NULL, -- إحداثيات المطبخ (Longitude, Latitude)
-  delivery_radius_km NUMERIC(4,1) NOT NULL DEFAULT 5.0 CHECK (delivery_radius_km > 0),
-  min_order_dzd INTEGER NOT NULL DEFAULT 1000,
-  base_delivery_fee_dzd INTEGER NOT NULL DEFAULT 300,
-  commission_rate NUMERIC(4,2) NOT NULL DEFAULT 20.00, -- 15% - 25% أو 10% للعرض الترويجي
-  avg_prep_minutes INTEGER NOT NULL DEFAULT 90,
-  is_kyc_verified BOOLEAN NOT NULL DEFAULT FALSE,
-  hygiene_cert_url TEXT,
-  kitchen_photos JSONB NOT NULL DEFAULT '[]'::jsonb,
-  opening_hours JSONB NOT NULL DEFAULT '{}'::jsonb, -- مثال: {"0": {"open":"08:00","close":"20:00"}}
-  rating_avg NUMERIC(3,2) NOT NULL DEFAULT 0.00,
-  rating_count INTEGER NOT NULL DEFAULT 0,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+    body {
+      font-family: 'Cairo', 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
 
-CREATE INDEX idx_cuisiniere_location_gist ON cuisiniere_profiles USING GIST (location);
-CREATE INDEX idx_cuisiniere_wilaya ON cuisiniere_profiles (wilaya_code);
+    html[dir="ltr"] body {
+      font-family: 'Plus Jakarta Sans', 'Cairo', sans-serif;
+    }
 
--- عناوين الزبائن المحفوظة
-CREATE TABLE user_addresses (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  label VARCHAR(60) NOT NULL, -- المنزل، العمل...
-  wilaya_code VARCHAR(2) NOT NULL,
-  commune_name VARCHAR(120) NOT NULL,
-  address_line TEXT NOT NULL,
-  location GEOGRAPHY(POINT, 4326) NOT NULL,
-  is_default BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
 
-CREATE INDEX idx_user_addresses_gist ON user_addresses USING GIST (location);
+    .nav-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0.9rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
 
--- أطباق القائمة (ثنائية اللغة + حساسية + مستوى حار)
-CREATE TABLE dishes (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  cuisiniere_id UUID NOT NULL REFERENCES cuisiniere_profiles(id) ON DELETE CASCADE,
-  name_ar VARCHAR(160) NOT NULL,
-  name_fr VARCHAR(160) NOT NULL,
-  description_ar TEXT,
-  description_fr TEXT,
-  ingredients_ar TEXT,
-  ingredients_fr TEXT,
-  category dish_category NOT NULL,
-  spice_level spice_level NOT NULL DEFAULT 'DOUX',
-  allergens JSONB NOT NULL DEFAULT '[]'::jsonb, -- ["gluten", "nuts", "dairy"]
-  price_dzd INTEGER NOT NULL CHECK (price_dzd > 0),
-  prep_time_minutes INTEGER NOT NULL DEFAULT 120,
-  portions INTEGER NOT NULL DEFAULT 1,
-  images JSONB NOT NULL DEFAULT '[]'::jsonb, -- حتى 10 صور من Cloudinary
-  is_available BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-weight: 800;
+      font-size: 1.35rem;
+      color: var(--primary);
+      text-decoration: none;
+    }
 
--- قائمة اليوم المتغيرة (Menu du jour - تحديث قبل 10:00 صباحاً)
-CREATE TABLE daily_menu_slots (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  cuisiniere_id UUID NOT NULL REFERENCES cuisiniere_profiles(id) ON DELETE CASCADE,
-  dish_id UUID NOT NULL REFERENCES dishes(id) ON DELETE CASCADE,
-  menu_date DATE NOT NULL,
-  available_portions INTEGER NOT NULL DEFAULT 10,
-  updated_before_10am BOOLEAN NOT NULL DEFAULT TRUE,
-  UNIQUE (cuisiniere_id, dish_id, menu_date)
-);
+    .brand-badge {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 1.2rem;
+    }
 
--- الطلبات (فورية، مجدولة، أو اشتراك أسبوعي)
-CREATE TABLE orders (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  order_code VARCHAR(24) NOT NULL UNIQUE,
-  client_id UUID NOT NULL REFERENCES users(id),
-  cuisiniere_id UUID NOT NULL REFERENCES cuisiniere_profiles(id),
-  livreur_id UUID REFERENCES users(id),
-  delivery_address_id UUID REFERENCES user_addresses(id),
-  status order_status NOT NULL DEFAULT 'PENDING',
-  payment_method payment_method NOT NULL,
-  is_paid BOOLEAN NOT NULL DEFAULT FALSE,
-  is_subscription BOOLEAN NOT NULL DEFAULT FALSE,
-  scheduled_for TIMESTAMPTZ, -- NULL يعني ASAP
-  subtotal_dzd INTEGER NOT NULL,
-  delivery_fee_dzd INTEGER NOT NULL,
-  discount_dzd INTEGER NOT NULL DEFAULT 0,
-  commission_dzd INTEGER NOT NULL,
-  total_dzd INTEGER NOT NULL,
-  notes TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
 
--- عناصر الطلب
-CREATE TABLE order_items (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-  dish_id UUID NOT NULL REFERENCES dishes(id),
-  quantity INTEGER NOT NULL CHECK (quantity > 0),
-  unit_price_dzd INTEGER NOT NULL,
-  special_notes VARCHAR(255)
-);
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 0.55rem 0.95rem;
+      border-radius: 10px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: all 0.2s ease;
+    }
 
--- التقييمات والمراجعات
-CREATE TABLE reviews (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  order_id UUID NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
-  client_id UUID NOT NULL REFERENCES users(id),
-  cuisiniere_id UUID NOT NULL REFERENCES cuisiniere_profiles(id),
-  chef_rating SMALLINT NOT NULL CHECK (chef_rating BETWEEN 1 AND 5),
-  food_rating SMALLINT NOT NULL CHECK (food_rating BETWEEN 1 AND 5),
-  delivery_rating SMALLINT CHECK (delivery_rating BETWEEN 1 AND 5),
-  comment TEXT,
-  photos JSONB NOT NULL DEFAULT '[]'::jsonb,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+    .btn:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+    }
+
+    .cart-count {
+      background: var(--secondary);
+      color: #1c1917;
+      border-radius: 999px;
+      padding: 0.05rem 0.5rem;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    /* Hero & Location Bar */
+    .hero {
+      background: linear-gradient(135deg, rgba(217, 56, 30, 0.95), rgba(234, 88, 12, 0.92)),
+                  url('https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1400&q=80') center/cover;
+      color: #fff;
+      padding: 2.75rem 1.25rem;
+    }
+
+    .hero-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .promo-pill {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 0.3rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 0.8rem;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.6rem, 3.5vw, 2.5rem);
+      font-weight: 800;
+      margin-bottom: 0.5rem;
+    }
+
+    .hero p {
+      max-width: 680px;
+      opacity: 0.95;
+      margin-bottom: 1.5rem;
+      font-size: 1rem;
+    }
+
+    .search-box {
+      background: var(--surface);
+      color: var(--text);
+      padding: 0.85rem;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .field label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+
+    /* Main Content */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem;
+    }
+
+    .categories {
+      display: flex;
+      gap: 0.6rem;
+      overflow-x: auto;
+      padding-bottom: 0.75rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .cat-chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 0.55rem 1rem;
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .cat-chip.active,
+    .cat-chip:hover {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .section-head h2 {
+      font-size: 1.35rem;
+      font-weight: 800;
+    }
+
+    .dishes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 1.35rem;
+    }
+
+    .dish-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .dish-img-wrap {
+      position: relative;
+      height: 190px;
+      background: var(--surface-alt);
+    }
+
+    .dish-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .tag-pill {
+      position: absolute;
+      top: 0.7rem;
+      inset-inline-start: 0.7rem;
+      background: rgba(28, 25, 23, 0.82);
+      color: #fff;
+      padding: 0.25rem 0.65rem;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .rating-pill {
+      position: absolute;
+      top: 0.7rem;
+      inset-inline-end: 0.7rem;
+      background: var(--secondary);
+      color: #1c1917;
+      padding: 0.25rem 0.6rem;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .dish-body {
+      padding: 1rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .chef-line {
+      font-size: 0.8rem;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .dish-title {
+      font-size: 1.08rem;
+      font-weight: 800;
+    }
+
+    .dish-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      flex: 1;
+    }
+
+    .dish-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      padding-top: 0.4rem;
+      border-top: 1px dashed var(--border);
+    }
+
+    .dish-footer {
+      padding: 0.85rem 1rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .price {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    /* Cart Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      justify-content: flex-end;
+      z-index: 60;
+    }
+
+    .drawer-backdrop.open {
+      display: flex;
+    }
+
+    .drawer {
+      width: min(100%, 420px);
+      background: var(--surface);
+      height: 100%;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-y: auto;
+    }
+
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.7rem 0;
+      border-bottom: 1px solid var(--border);
+      gap: 0.5rem;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 0.35rem 0;
+      font-size: 0.92rem;
+    }
+
+    .summary-total {
+      font-weight: 800;
+      font-size: 1.08rem;
+      color: var(--primary);
+      border-top: 1px solid var(--border);
+      padding-top: 0.5rem;
+    }
+
+    footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 1.5rem 1.25rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      margin-top: 2.5rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-container">
+      <a href="#" class="brand">
+        <span class="brand-badge">🍲</span>
+        <span id="brandName">DarDz | دار ديزاد</span>
+      </a>
+
+      <div class="nav-actions">
+        <button type="button" class="btn" id="langToggle" onclick="toggleLanguage()">FR / عربي</button>
+        <button type="button" class="btn" id="themeToggle" onclick="toggleTheme()">🌙</button>
+        <button type="button" class="btn btn-primary" onclick="openCart()">
+          <span id="cartLabel">السلة</span>
+          <span class="cart-count" id="cartCount">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <span class="promo-pill" id="promoText">🎁 خصم 20% على أول طلب — كود: ALGERIE2026</span>
+      <h1 id="heroTitle">بنّة الدار الجزائرية توصلك حتى لباب المنزل</h1>
+      <p id="heroSubtitle">اطلب أشهى الأطباق التقليدية والمنزلية المحضّرة بعناية من طباخات محليات في 58 ولاية.</p>
+
+      <div class="search-box">
+        <div class="field">
+          <label for="wilayaSelect" id="lblWilaya">الولاية (58 ولاية)</label>
+          <select id="wilayaSelect" onchange="renderDishes()">
+            <option value="all">كل الولايات</option>
+            <option value="16">16 - الجزائر</option>
+            <option value="25">25 - قسنطينة</option>
+            <option value="31">31 - وهران</option>
+            <option value="19">19 - سطيف</option>
+            <option value="23">23 - عنابة</option>
+            <option value="09">09 - البليدة</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="radiusSelect" id="lblRadius">نطاق التوصيل</label>
+          <select id="radiusSelect" onchange="renderDishes()">
+            <option value="3">3 km</option>
+            <option value="5" selected>5 km</option>
+            <option value="10">10 km</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="searchInput" id="lblSearch">ابحث عن أكلة أو طباخة</label>
+          <input type="text" id="searchInput" oninput="renderDishes()" placeholder="رشتة، كسكس، شوربة، مقروط..." />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    <div class="categories" id="categoriesBar"></div>
+
+    <div class="section-head">
+      <h2 id="resultsTitle">الأطباق المنزلية المتاحة الآن</h2>
+      <span id="resultsCount" style="color: var(--text-muted); font-size: 0.9rem;"></span>
+    </div>
+
+    <div class="dishes-grid" id="dishesGrid"></div>
+  </main>
+
+  <!-- سلة الطلب -->
+  <div class="drawer-backdrop" id="cartDrawer" onclick="backdropClose(event)">
+    <div class="drawer" onclick="event.stopPropagation()">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+          <h3 id="drawerTitle" style="font-weight:800;">سلة الطلب</h3>
+          <button type="button" class="btn" onclick="closeCart()">✕</button>
+        </div>
+        <div id="cartItems"></div>
+
+        <div class="field" style="margin-top: 1rem;">
+          <label for="paymentMethod" id="lblPayment">طريقة الدفع (الجزائر)</label>
+          <select id="paymentMethod" onchange="updateCartSummary()">
+            <option value="COD">نقداً عند الاستلام (Cash on Delivery)</option>
+            <option value="BARIDIMOB">BaridiMob</option>
+            <option value="SATIM">CIB / Edahabia (SATIM)</option>
+            <option value="WALLET">محفظة المنصة</option>
+          </select>
+        </div>
+
+        <div class="field" style="margin-top: 0.75rem;">
+          <label for="promoInput" id="lblPromoCode">كود الخصم</label>
+          <input type="text" id="promoInput" oninput="updateCartSummary()" placeholder="ALGERIE2026" />
+        </div>
+      </div>
+
+      <div style="margin-top: 1.25rem;">
+        <div class="summary-row">
+          <span id="lblSubtotal">المجموع الفرعي</span>
+          <span id="subtotalVal">0 DZD</span>
+        </div>
+        <div class="summary-row">
+          <span id="lblDelivery">رسوم التوصيل</span>
+          <span id="deliveryVal">0 DZD</span>
+        </div>
+        <div class="summary-row">
+          <span id="lblDiscount">الخصم</span>
+          <span id="discountVal">0 DZD</span>
+        </div>
+        <div class="summary-row summary-total">
+          <span id="lblTotal">الإجمالي للدفع</span>
+          <span id="totalVal">0 DZD</span>
+        </div>
+        <button type="button" class="btn btn-primary" style="width:100%; justify-content:center; margin-top:0.9rem;" onclick="checkoutOrder()">
+          <span id="btnCheckout">تأكيد الطلب</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p id="footerText">DarDz — منصة الأكل المنزلي الجزائري (58 ولاية) • العربية / Français • DZD</p>
+  </footer>
+
+  <script>
+    const state = {
+      lang: 'ar',
+      category: 'ALL',
+      cart: []
+    };
+
+    const categories = [
+      { id: 'ALL', ar: 'الكل', fr: 'Tout' },
+      { id: 'PATES_TRADITIONNELLES', ar: 'معكرونة تقليدية', fr: 'Pâtes traditionnelles' },
+      { id: 'COUSCOUS', ar: 'كسكس', fr: 'Couscous' },
+      { id: 'SOUPE', ar: 'حساء وشوربة', fr: 'Soupes & Chorba' },
+      { id: 'GRILLADES', ar: 'مشويات', fr: 'Grillades' },
+      { id: 'PATISSERIE_ORIENTALE', ar: 'حلويات تقليدية', fr: 'Pâtisserie orientale' }
+    ];
+
+    const dishes = [
+      {
+        id: 1,
+        name_ar: 'رشتة عاصمية بالدجاج والحمص',
+        name_fr: 'Rechta algéroise au poulet & pois chiches',
+        desc_ar: 'رشتة منزلية رقيقة بمرق أبيض بالقرفة والحمص واللفت.',
+        desc_fr: 'Pâtes fines maison en sauce blanche à la cannelle, pois chiches et navets.',
+        chef_ar: 'أم ياسين — الجزائر (16)',
+        chef_fr: 'Oum Yacine — Alger (16)',
+        wilaya: '16',
+        category: 'PATES_TRADITIONNELLES',
+        price: 1200,
+        prep: '90 min',
+        rating: '4.9',
+        img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=800&q=80'
+      },
+      {
+        id: 2,
+        name_ar: 'كسكس قسنطيني باللحم والخضار',
+        name_fr: 'Couscous constantinois à la viande & légumes',
+        desc_ar: 'كسكس مفتول يدوياً مع مرق غني بالخضار الموسمية واللحم.',
+        desc_fr: 'Couscous roulé à la main avec sauce savoureuse aux légumes de saison.',
+        chef_ar: 'خالة مريم — قسنطينة (25)',
+        chef_fr: 'Khalti Meriem — Constantine (25)',
+        wilaya: '25',
+        category: 'COUSCOUS',
+        price: 1500,
+        prep: '120 min',
+        rating: '4.8',
+        img: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80'
+      },
+      {
+        id: 3,
+        name_ar: 'شوربة فريك باللحم والنعناع',
+        name_fr: 'Chorba frik à la viande & menthe',
+        desc_ar: 'شوربة فريك محمص تقليدية بنكهة الكزبرة والنعناع المجفف.',
+        desc_fr: 'Soupe traditionnelle au frik grillé parfumée à la coriandre et menthe.',
+        chef_ar: 'أم أنس — وهران (31)',
+        chef_fr: 'Oum Anes — Oran (31)',
+        wilaya: '31',
+        category: 'SOUPE',
+        price: 850,
+        prep: '60 min',
+        rating: '4.9',
+        img: 'https://images.unsplash.com/photo-1603105037880-880cd4edfb0d?auto=format&fit=crop&w=800&q=80'
+      },
+      {
+        id: 4,
+        name_ar: 'مقروط اللوز بالعسل والحبة السوداء',
+        name_fr: 'Makrout aux amandes, miel & graines de nigelle',
+        desc_ar: 'مقروط منزلي مقلي بعناية ومغمّس في عسل طبيعي.',
+        desc_fr: 'Pâtisserie maison à la semoule et amandes trempée au miel.',
+        chef_ar: 'أم نسيم — سطيف (19)',
+        chef_fr: 'Oum Nessim — Sétif (19)',
+        wilaya: '19',
+        category: 'PATISSERIE_ORIENTALE',
+        price: 1800,
+        prep: '75 min',
+        rating: '5.0',
+        img: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80'
+      }
+    ];
+
+    const i18n = {
+      ar: {
+        brand: 'DarDz | دار ديزاد',
+        promo: '🎁 خصم 20% على أول طلب — كود: ALGERIE2026',
+        heroTitle: 'بنّة الدار الجزائرية توصلك حتى لباب المنزل',
+        heroSub: 'اطلب أشهى الأطباق التقليدية والمنزلية المحضّرة بعناية من طباخات محليات في 58 ولاية.',
+        lblWilaya: 'الولاية (58 ولاية)',
+        lblRadius: 'نطاق التوصيل',
+        lblSearch: 'ابحث عن أكلة أو طباخة',
+        searchPlaceholder: 'رشتة، كسكس، شوربة، مقروط...',
+        resultsTitle: 'الأطباق المنزلية المتاحة الآن',
+        addBtn: '+ أضف للسلة',
+        cartLabel: 'السلة',
+        drawerTitle: 'سلة الطلب',
+        subtotal: 'المجموع الفرعي',
+        delivery: 'رسوم التوصيل',
+        discount: 'الخصم',
+        total: 'الإجمالي للدفع',
+        checkout: 'تأكيد الطلب',
+        emptyCart: 'السلة فارغة حالياً.',
+        prepLabel: 'التحضير:'
+      },
+      fr: {
+        brand: 'DarDz | Cuisine Maison DZ',
+        promo: '🎁 -20% sur votre 1ère commande — Code : ALGERIE2026',
+        heroTitle: 'Le goût de la cuisine maison algérienne chez vous',
+        heroSub: 'Commandez des plats traditionnels et faits maison préparés par des cuisinières locales dans les 58 wilayas.',
+        lblWilaya: 'Wilaya (58 wilayas)',
+        lblRadius: 'Rayon de livraison',
+        lblSearch: 'Rechercher un plat ou une cuisinière',
+        searchPlaceholder: 'Rechta, Couscous, Chorba, Makrout...',
+        resultsTitle: 'Plats maison disponibles',
+        addBtn: '+ Ajouter',
+        cartLabel: 'Panier',
+        drawerTitle: 'Votre panier',
+        subtotal: 'Sous-total',
+        delivery: 'Livraison',
+        discount: 'Remise',
+        total: 'Total à payer',
+        checkout: 'Confirmer la commande',
+        emptyCart: 'Votre panier est vide.',
+        prepLabel: 'Préparation :'
+      }
+    };
+
+    function toggleLanguage() {
+      state.lang = state.lang === 'ar' ? 'fr' : 'ar';
+      const html = document.documentElement;
+      html.lang = state.lang;
+      html.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+      applyTranslations();
+      renderCategories();
+      renderDishes();
+      updateCartSummary();
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      document.getElementById('themeToggle').textContent = next === 'dark' ? '☀️' : '🌙';
+    }
+
+    function applyTranslations() {
+      const t = i18n[state.lang];
+      document.getElementById('brandName').textContent = t.brand;
+      document.getElementById('promoText').textContent = t.promo;
+      document.getElementById('heroTitle').textContent = t.heroTitle;
+      document.getElementById('heroSubtitle').textContent = t.heroSub;
+      document.getElementById('lblWilaya').textContent = t.lblWilaya;
+      document.getElementById('lblRadius').textContent = t.lblRadius;
+      document.getElementById('lblSearch').textContent = t.lblSearch;
+      document.getElementById('searchInput').placeholder = t.searchPlaceholder;
+      document.getElementById('resultsTitle').textContent = t.resultsTitle;
+      document.getElementById('cartLabel').textContent = t.cartLabel;
+      document.getElementById('drawerTitle').textContent = t.drawerTitle;
+      document.getElementById('lblSubtotal').textContent = t.subtotal;
+      document.getElementById('lblDelivery').textContent = t.delivery;
+      document.getElementById('lblDiscount').textContent = t.discount;
+      document.getElementById('lblTotal').textContent = t.total;
+      document.getElementById('btnCheckout').textContent = t.checkout;
+    }
+
+    function renderCategories() {
+      const bar = document.getElementById('categoriesBar');
+      bar.innerHTML = categories.map(cat => `
+        <button type="button" class="cat-chip ${state.category === cat.id ? 'active' : ''}" onclick="selectCategory('${cat.id}')">
+          ${cat[state.lang]}
+        </button>
+      `).join('');
+    }
+
+    function selectCategory(catId) {
+      state.category = catId;
+      renderCategories();
+      renderDishes();
+    }
+
+    function renderDishes() {
+      const wilaya = document.getElementById('wilayaSelect').value;
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const t = i18n[state.lang];
+
+      const filtered = dishes.filter(d => {
+        const matchWilaya = wilaya === 'all' || d.wilaya === wilaya;
+        const matchCat = state.category === 'ALL' || d.category === state.category;
+        const text = `${d.name_ar} ${d.name_fr} ${d.chef_ar} ${d.chef_fr}`.toLowerCase();
+        const matchQuery = !query || text.includes(query);
+        return matchWilaya && matchCat && matchQuery;
+      });
+
+      document.getElementById('resultsCount').textContent = `${filtered.length}`;
+      const grid = document.getElementById('dishesGrid');
+
+      grid.innerHTML = filtered.map(d => `
+        <article class="dish-card">
+          <div class="dish-img-wrap">
+            <img src="${d.img}" alt="${state.lang === 'ar' ? d.name_ar : d.name_fr}" />
+            <span class="tag-pill">${state.lang === 'ar' ? d.chef_ar : d.chef_fr}</span>
+            <span class="rating-pill">★ ${d.rating}</span>
+          </div>
+          <div class="dish-body">
+            <div class="chef-line">${t.prepLabel} ${d.prep}</div>
+            <h3 class="dish-title">${state.lang === 'ar' ? d.name_ar : d.name_fr}</h3>
+            <p class="dish-desc">${state.lang === 'ar' ? d.desc_ar : d.desc_fr}</p>
+            <div class="dish-meta">
+              <span>Halal • Maison</span>
+              <span>DZD</span>
+            </div>
+          </div>
+          <div class="dish-footer">
+            <span class="price">${d.price} DZD</span>
+            <button type="button" class="btn btn-primary" onclick="addToCart(${d.id})">${t.addBtn}</button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function addToCart(dishId) {
+      const dish = dishes.find(d => d.id === dishId);
+      if (!dish) return;
+      const existing = state.cart.find(item => item.id === dishId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.cart.push({ ...dish, qty: 1 });
+      }
+      updateCartSummary();
+    }
+
+    function changeQty(dishId, delta) {
+      const item = state.cart.find(i => i.id === dishId);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) {
+        state.cart = state.cart.filter(i => i.id !== dishId);
+      }
+      updateCartSummary();
+    }
+
+    function updateCartSummary() {
+      const t = i18n[state.lang];
+      const totalCount = state.cart.reduce((sum, i) => sum + i.qty, 0);
+      document.getElementById('cartCount').textContent = totalCount;
+
+      const itemsContainer = document.getElementById('cartItems');
+      if (state.cart.length === 0) {
+        itemsContainer.innerHTML = `<p style="color:var(--text-muted); font-size:0.9rem;">${t.emptyCart}</p>`;
+      } else {
+        itemsContainer.innerHTML = state.cart.map(item => `
+          <div class="cart-item">
+            <div>
+              <div style="font-weight:700; font-size:0.9rem;">${state.lang === 'ar' ? item.name_ar : item.name_fr}</div>
+              <div style="font-size:0.8rem; color:var(--text-muted);">${item.price * item.qty} DZD</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.35rem;">
+              <button type="button" class="btn" style="padding:0.2rem 0.55rem;" onclick="changeQty(${item.id}, -1)">-</button>
+              <strong>${item.qty}</strong>
+              <button type="button" class="btn" style="padding:0.2rem 0.55rem;" onclick="changeQty(${item.id}, 1)">+</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const subtotal = state.cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const delivery = subtotal > 0 ? 300 : 0;
+      const promoCode = document.getElementById('promoInput').value.trim().toUpperCase();
+      const discount = promoCode === 'ALGERIE2026' ? Math.round(subtotal * 0.2) : 0;
+      const total = Math.max(0, subtotal + delivery - discount);
+
+      document.getElementById('subtotalVal').textContent = `${subtotal} DZD`;
+      document.getElementById('deliveryVal').textContent = `${delivery} DZD`;
+      document.getElementById('discountVal').textContent = `-${discount} DZD`;
+      document.getElementById('totalVal').textContent = `${total} DZD`;
+    }
+
+    function openCart() {
+      document.getElementById('cartDrawer').classList.add('open');
+    }
+
+    function closeCart() {
+      document.getElementById('cartDrawer').classList.remove('open');
+    }
+
+    function backdropClose(e) {
+      if (e.target.id === 'cartDrawer') closeCart();
+    }
+
+    function checkoutOrder() {
+      if (state.cart.length === 0) return;
+      const method = document.getElementById('paymentMethod').value;
+      const total = document.getElementById('totalVal').textContent;
+      alert(
+        state.lang === 'ar'
+          ? `تم تسجيل طلبك بنجاح! الإجمالي: ${total} عبر (${method}).`
+          : `Commande enregistrée ! Total : ${total} via (${method}).`
+      );
+      state.cart = [];
+      updateCartSummary();
+      closeCart();
+    }
+
+    applyTranslations();
+    renderCategories();
+    renderDishes();
+    updateCartSummary();
+  </script>
+</body>
+</html>

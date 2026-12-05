@@ -118,11 +118,11 @@
       border: none;
       background: transparent;
       color: var(--text);
-      padding: 0.42rem 0.85rem;
+      padding: 0.42rem 0.8rem;
       border-radius: 999px;
       font-family: inherit;
       font-weight: 700;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       cursor: pointer;
       transition: all 0.2s ease;
     }
@@ -456,7 +456,7 @@
       color: var(--primary);
     }
 
-    /* Cook Form & Admin Panels */
+    /* Panels */
     .panel-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -486,6 +486,30 @@
       margin-bottom: 1rem;
     }
 
+    .photo-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .photo-preview {
+      margin-top: 0.75rem;
+      max-width: 280px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      display: none;
+    }
+
+    .photo-preview img {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      display: block;
+    }
+
     .map-required-box {
       background: var(--surface-alt);
       border: 2px solid var(--border);
@@ -504,7 +528,7 @@
 
     .admin-stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
       gap: 1rem;
       margin: 1rem 0 1.5rem;
     }
@@ -606,7 +630,8 @@
 
       <div class="role-tabs">
         <button type="button" class="role-tab active" id="tabCustomer" onclick="switchRole('customer')">زبون (تصفح وطلب)</button>
-        <button type="button" class="role-tab" id="tabCook" onclick="switchRole('cook')">طباخة (أضف طبقاً + موقع المطبخ)</button>
+        <button type="button" class="role-tab" id="tabCook" onclick="switchRole('cook')">طباخة / منزل (إضافة طبق + صور)</button>
+        <button type="button" class="role-tab" id="tabCourier" onclick="switchRole('courier')">مشترك التوصيل 🛵</button>
         <button type="button" class="role-tab" id="tabAdmin" onclick="switchRole('admin')">
           لوحة المسير <span class="cart-count" id="adminCount">0</span>
         </button>
@@ -691,24 +716,24 @@
     </main>
   </div>
 
-  <!-- ==================== COOK VIEW (MANDATORY MAP LOCATION & PRIVATE INFO) ==================== -->
+  <!-- ==================== COOK VIEW (MANDATORY MAP LOCATION + PHOTO UPLOAD + PRIVATE INFO) ==================== -->
   <div id="cookView" class="hidden container">
     <div class="panel-card">
       <div class="section-head">
         <div>
-          <h2 style="color: var(--primary);">إضافة طبق جديد وتحديد موقع المطبخ على الخريطة</h2>
-          <p style="font-size: 0.85rem; color: var(--text-muted);">إدخال موقع المطبخ على الخريطة إجباري، ورقم هاتفك ومعلوماتك تظهر للمسير فقط ولا تُمنح للزبائن إلا عند الطلب.</p>
+          <h2 style="color: var(--primary);">إضافة طبق / منزل، صور وإدخال موقع المطبخ على الخريطة</h2>
+          <p style="font-size: 0.85rem; color: var(--text-muted);">يمكن لأصحاب الأكلات أو المنازل إضافة صورة من الجهاز أو رابط، مع إجبارية تحديد الموقع على الخريطة وإخفاء معلومات الاتصال عن الزبائن.</p>
         </div>
       </div>
 
       <form id="addDishForm" onsubmit="handleAddDish(event)">
         <div class="private-box">
           <h3 style="font-size: 0.95rem; font-weight: 800; color: var(--accent); margin-bottom: 0.6rem;">
-            🔒 معلومات الطباخة السرية (خاصة بالمسير ولا تُعرض للزبائن إلا عند الطلب)
+            🔒 معلومات الطباخة / صاحب المنزل السرية (خاصة بالمسير ولا تُعرض للزبائن إلا عند الطلب)
           </h3>
           <div class="grid-3">
             <div class="field">
-              <label>اسم الطباخة / المؤجرة *</label>
+              <label>اسم الطباخة / صاحب المنزل *</label>
               <input type="text" id="cookFullName" required placeholder="مثال: أم ياسين" />
             </div>
             <div class="field">
@@ -722,13 +747,33 @@
           </div>
         </div>
 
+        <!-- Dish & Home Photo Upload / URL -->
+        <div class="photo-box">
+          <h3 style="font-size: 0.95rem; font-weight: 800; margin-bottom: 0.6rem;">
+            📷 صورة الطبق أو المنزل (رفع من الجهاز أو رابط صورة)
+          </h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="dishPhotoFile">رفع صورة من الجهاز (JPG, PNG, WEBP)</label>
+              <input type="file" id="dishPhotoFile" accept="image/*" onchange="handlePhotoFileChange(event)" />
+            </div>
+            <div class="field">
+              <label for="dishPhotoUrl">أو رابط صورة مباشرة (URL)</label>
+              <input type="url" id="dishPhotoUrl" oninput="handlePhotoUrlChange()" placeholder="https://..." dir="ltr" />
+            </div>
+          </div>
+          <div class="photo-preview" id="dishPhotoPreviewBox">
+            <img id="dishPhotoPreviewImg" src="" alt="معاينة الصورة" />
+          </div>
+        </div>
+
         <div class="grid-2" style="margin-bottom: 1rem;">
           <div class="field">
-            <label>اسم الطبق بالعربية *</label>
+            <label>اسم الطبق / العرض بالعربية *</label>
             <input type="text" id="dishNameAr" required placeholder="مثال: طاجين زيتون باللحم" />
           </div>
           <div class="field">
-            <label>اسم الطبق بالفرنسية *</label>
+            <label>اسم الطبق / العرض بالفرنسية *</label>
             <input type="text" id="dishNameFr" required placeholder="Ex: Tajine Zitoune à la viande" />
           </div>
           <div class="field">
@@ -759,8 +804,8 @@
         <div id="cookMapBox" class="map-required-box error">
           <div class="map-head" style="margin-bottom: 0.4rem;">
             <div>
-              <h3 style="font-size: 0.95rem; font-weight: 800;">📍 تحديد موقع المطبخ على الخريطة (إجباري) *</h3>
-              <p id="cookMapStatus" style="font-size: 0.8rem; font-weight: 700; color: var(--primary);">⚠️ يجب النقر على الخريطة أو التقاط GPS لتحديد موقع المطبخ قبل النشر.</p>
+              <h3 style="font-size: 0.95rem; font-weight: 800;">📍 تحديد موقع المطبخ / المنزل على الخريطة (إجباري) *</h3>
+              <p id="cookMapStatus" style="font-size: 0.8rem; font-weight: 700; color: var(--primary);">⚠️ يجب النقر على الخريطة أو التقاط GPS لتحديد الموقع قبل النشر.</p>
             </div>
             <button type="button" class="btn btn-secondary" onclick="getCookCurrentGPS()">📍 التقاط موقعي GPS</button>
           </div>
@@ -790,11 +835,11 @@
 
         <div class="grid-2" style="margin-bottom: 1rem;">
           <div class="field">
-            <label>وصف الطبق بالعربية *</label>
-            <textarea id="dishDescAr" rows="2" required placeholder="صف مكونات الطبق ونكهته المنزلية..."></textarea>
+            <label>وصف الطبق / المنزل بالعربية *</label>
+            <textarea id="dishDescAr" rows="2" required placeholder="صف مكونات الطبق أو تفاصيل المنزل..."></textarea>
           </div>
           <div class="field">
-            <label>وصف الطبق بالفرنسية *</label>
+            <label>وصف الطبق / المنزل بالفرنسية *</label>
             <textarea id="dishDescFr" rows="2" required placeholder="Décrivez votre plat maison..."></textarea>
           </div>
         </div>
@@ -807,12 +852,67 @@
     </div>
   </div>
 
-  <!-- ==================== ADMIN VIEW (ALL NEW ENTRIES, PRIVATE PHONES & REQUESTS) ==================== -->
+  <!-- ==================== COURIER SUBSCRIBER VIEW (مشترك التوصيل) ==================== -->
+  <div id="courierView" class="hidden container">
+    <div class="panel-card">
+      <div class="section-head">
+        <div>
+          <h2 style="color: var(--primary);">🛵 تسجيل مشترك التوصيل (ليفرور)</h2>
+          <p style="font-size: 0.85rem; color: var(--text-muted);">سجّل كمشترك توصيل لتوصيل الأكلات والطلبيات في ولايتك، وتظهر بياناتك فوراً في لوحة المسير.</p>
+        </div>
+      </div>
+
+      <form id="courierForm" onsubmit="handleAddCourier(event)">
+        <div class="grid-3" style="margin-bottom: 1rem;">
+          <div class="field">
+            <label>الاسم الكامل للموصل *</label>
+            <input type="text" id="courierName" required placeholder="مثال: أمين بن علي" />
+          </div>
+          <div class="field">
+            <label>رقم الهاتف الجزائري *</label>
+            <input type="tel" id="courierPhone" required pattern="^(05|06|07)[0-9]{8}$" placeholder="0555123456" dir="ltr" />
+          </div>
+          <div class="field">
+            <label>الولاية التي يعمل بها *</label>
+            <select id="courierWilayaSelect" required></select>
+          </div>
+          <div class="field">
+            <label>وسيلة التوصيل *</label>
+            <select id="courierVehicle">
+              <option value="دراجة نارية (Moto)">دراجة نارية (Moto)</option>
+              <option value="سيارة (Voiture)">سيارة (Voiture)</option>
+              <option value="دراجة هوائية (Vélo)">دراجة هوائية (Vélo)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>نطاق التغطية (مثال: 5 كم أو وسط المدينة) *</label>
+            <input type="text" id="courierZone" required placeholder="مثال: 5 كم حول وسط الولاية" />
+          </div>
+          <div class="field">
+            <label>أوقات التوفر</label>
+            <input type="text" id="courierHours" placeholder="مثال: 11:00 - 23:00" />
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.6rem;">
+          <button type="button" class="btn" onclick="switchRole('customer')">إلغاء</button>
+          <button type="submit" class="btn btn-primary">تسجيل مشترك التوصيل</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel-card">
+      <h3 style="font-size: 1rem; font-weight: 800; margin-bottom: 0.75rem;">مشتركو التوصيل المسجلون</h3>
+      <div id="courierDirectoryList"></div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN VIEW (ALL NEW ENTRIES, COURIERS, PRIVATE PHONES & ORDERS) ==================== -->
   <div id="adminView" class="hidden container">
     <div class="panel-card">
       <div class="section-head">
         <div>
-          <h2 style="color: var(--primary);">لوحة المسير — جميع المدخلات، أرقام الطباخات والطلبات</h2>
+          <h2 style="color: var(--primary);">لوحة المسير — جميع المدخلات، مشتركو التوصيل، الأرقام السرية والطلبيات</h2>
           <p style="font-size: 0.85rem; color: var(--text-muted);">كل جديد يظهر هنا فوراً، وأرقام هواتف الطباخات لا تُمنح للزبائن إلا بعد موافقتك.</p>
         </div>
         <button type="button" class="btn btn-secondary" onclick="exportAdminJSON()">⬇️ تصدير JSON</button>
@@ -822,6 +922,10 @@
         <div class="stat-box">
           <div style="font-size: 0.8rem; color: var(--text-muted);">إجمالي الأطباق والمطابخ</div>
           <div class="stat-num" id="statDishesCount">0</div>
+        </div>
+        <div class="stat-box">
+          <div style="font-size: 0.8rem; color: var(--text-muted);">مشتركو التوصيل</div>
+          <div class="stat-num" id="statCouriersCount">0</div>
         </div>
         <div class="stat-box">
           <div style="font-size: 0.8rem; color: var(--text-muted);">طلبات أرقام الطباخات</div>
@@ -836,7 +940,10 @@
       <h3 style="font-size: 1rem; font-weight: 800; margin-bottom: 0.6rem;">📞 طلبات الحصول على رقم هاتف الطباخة</h3>
       <div id="adminPhoneReqsList" style="margin-bottom: 1.5rem;"></div>
 
-      <h3 style="font-size: 1rem; font-weight: 800; margin-bottom: 0.6rem;">🍲 سجل الأطباق ومعلومات الطباخات السرية ومواقع الخريطة</h3>
+      <h3 style="font-size: 1rem; font-weight: 800; margin-bottom: 0.6rem;">🛵 مشتركو التوصيل (الموصلون)</h3>
+      <div id="adminCouriersList" style="margin-bottom: 1.5rem;"></div>
+
+      <h3 style="font-size: 1rem; font-weight: 800; margin-bottom: 0.6rem;">🍲 سجل الأطباق والصور ومعلومات الطباخات السرية ومواقع الخريطة</h3>
       <div id="adminDishesList" style="margin-bottom: 1.5rem;"></div>
 
       <h3 style="font-size: 1rem; font-weight: 800; margin-bottom: 0.6rem;">🧾 سجل الطلبيات</h3>
@@ -1062,6 +1169,7 @@
       category: 'ALL',
       cart: [],
       dishes: JSON.parse(localStorage.getItem('dardz_dishes')) || defaultDishes,
+      couriers: JSON.parse(localStorage.getItem('dardz_couriers')) || [],
       phoneRequests: JSON.parse(localStorage.getItem('dardz_phone_requests')) || [],
       orders: JSON.parse(localStorage.getItem('dardz_orders')) || []
     };
@@ -1127,9 +1235,11 @@
     let searchCenter = [36.3650, 6.6147];
     let searchRadiusMeters = 250;
     let isRadiusActive = false;
+    let uploadedDishPhotoDataUrl = '';
 
     function saveState() {
       localStorage.setItem('dardz_dishes', JSON.stringify(state.dishes));
+      localStorage.setItem('dardz_couriers', JSON.stringify(state.couriers));
       localStorage.setItem('dardz_phone_requests', JSON.stringify(state.phoneRequests));
       localStorage.setItem('dardz_orders', JSON.stringify(state.orders));
       updateAdminBadge();
@@ -1137,7 +1247,7 @@
 
     function updateAdminBadge() {
       const pending = state.phoneRequests.filter(r => r.status === 'pending').length;
-      document.getElementById('adminCount').textContent = pending + state.dishes.length;
+      document.getElementById('adminCount').textContent = pending + state.dishes.length + state.couriers.length;
     }
 
     function formatDistance(meters) {
@@ -1149,10 +1259,12 @@
     function populateWilayasSelects() {
       const wSelect = document.getElementById('wilayaSelect');
       const cSelect = document.getElementById('cookWilayaSelect');
+      const mSelect = document.getElementById('courierWilayaSelect');
       wilayas58.forEach(w => {
         const label = `${w.code} - ${w.ar} (${w.fr})`;
         wSelect.innerHTML += `<option value="${w.code}">${label}</option>`;
         cSelect.innerHTML += `<option value="${w.code}">${label}</option>`;
+        mSelect.innerHTML += `<option value="${w.code}">${label}</option>`;
       });
     }
 
@@ -1282,6 +1394,42 @@
       });
     }
 
+    // Photo Preview Helpers
+    function handlePhotoFileChange(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        uploadedDishPhotoDataUrl = ev.target.result;
+        showPhotoPreview(uploadedDishPhotoDataUrl);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handlePhotoUrlChange() {
+      const url = document.getElementById('dishPhotoUrl').value.trim();
+      if (url) {
+        uploadedDishPhotoDataUrl = '';
+        showPhotoPreview(url);
+      } else if (!uploadedDishPhotoDataUrl) {
+        hidePhotoPreview();
+      }
+    }
+
+    function showPhotoPreview(src) {
+      const box = document.getElementById('dishPhotoPreviewBox');
+      const img = document.getElementById('dishPhotoPreviewImg');
+      img.src = src;
+      box.style.display = 'block';
+    }
+
+    function hidePhotoPreview() {
+      const box = document.getElementById('dishPhotoPreviewBox');
+      const img = document.getElementById('dishPhotoPreviewImg');
+      img.src = '';
+      box.style.display = 'none';
+    }
+
     // Cook Map Picker (Mandatory)
     function initCookMap() {
       if (cookMap) {
@@ -1367,6 +1515,8 @@
       const wCode = document.getElementById('cookWilayaSelect').value;
       const wObj = wilayas58.find(item => item.code === wCode);
       const cookName = document.getElementById('cookFullName').value.trim();
+      const photoUrlInput = document.getElementById('dishPhotoUrl').value.trim();
+      const finalImg = uploadedDishPhotoDataUrl || photoUrlInput || 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80';
 
       const newDish = {
         id: Date.now(),
@@ -1387,19 +1537,63 @@
         rating: '5.0',
         lat: latVal,
         lng: lngVal,
-        img: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=800&q=80'
+        img: finalImg
       };
 
       state.dishes.unshift(newDish);
       saveState();
       e.target.reset();
+      uploadedDishPhotoDataUrl = '';
+      hidePhotoPreview();
       if (cookMarker) cookMap.removeLayer(cookMarker);
       document.getElementById('cookMapBox').className = 'map-required-box error';
       document.getElementById('cookMapStatus').style.color = 'var(--primary)';
-      document.getElementById('cookMapStatus').textContent = '⚠️ يجب النقر على الخريطة أو التقاط GPS لتحديد موقع المطبخ قبل النشر.';
+      document.getElementById('cookMapStatus').textContent = '⚠️ يجب النقر على الخريطة أو التقاط GPS لتحديد الموقع قبل النشر.';
 
-      alert('تم حفظ الطبق وموقع الخريطة ومعلومات الطباخة السرية! ستظهر كافة البيانات في لوحة المسير.');
+      alert('تم حفظ الطبق والصورة وموقع الخريطة ومعلومات الطباخة السرية! ستظهر كافة البيانات في لوحة المسير.');
       switchRole('admin');
+    }
+
+    function handleAddCourier(e) {
+      e.preventDefault();
+      const wCode = document.getElementById('courierWilayaSelect').value;
+      const wObj = wilayas58.find(item => item.code === wCode);
+
+      const newCourier = {
+        id: Date.now(),
+        name: document.getElementById('courierName').value.trim(),
+        phone: document.getElementById('courierPhone').value.trim(),
+        wilaya: wCode,
+        wilayaLabel: `${wObj.code} - ${wObj.ar}`,
+        vehicle: document.getElementById('courierVehicle').value,
+        zone: document.getElementById('courierZone').value.trim(),
+        hours: document.getElementById('courierHours').value.trim() || 'حسب الطلب',
+        active: true
+      };
+
+      state.couriers.unshift(newCourier);
+      saveState();
+      e.target.reset();
+      renderCourierDirectory();
+      alert('تم تسجيل مشترك التوصيل بنجاح! سيظهر في لوحة المسير.');
+    }
+
+    function renderCourierDirectory() {
+      const el = document.getElementById('courierDirectoryList');
+      if (!el) return;
+      if (state.couriers.length === 0) {
+        el.innerHTML = `<p style="font-size:0.85rem; color:var(--text-muted);">لا يوجد مشتركو توصيل مسجلون بعد.</p>`;
+        return;
+      }
+      el.innerHTML = state.couriers.map(c => `
+        <div class="admin-item">
+          <div>
+            <strong>🛵 ${c.name}</strong> — <strong>${c.wilayaLabel}</strong><br>
+            <span style="color:var(--text-muted);">الوسيلة: ${c.vehicle} | النطاق: ${c.zone} | الأوقات: ${c.hours}</span>
+          </div>
+          <span style="color:var(--dz-green); font-weight:800;">مشترك نشط ✓</span>
+        </div>
+      `).join('');
     }
 
     function requestCookPhone(dishId) {
@@ -1426,6 +1620,7 @@
 
     function renderAdminDashboard() {
       document.getElementById('statDishesCount').textContent = state.dishes.length;
+      document.getElementById('statCouriersCount').textContent = state.couriers.length;
       document.getElementById('statPhoneReqsCount').textContent = state.phoneRequests.length;
       document.getElementById('statOrdersCount').textContent = state.orders.length;
 
@@ -1449,13 +1644,31 @@
         `).join('');
       }
 
+      const couriersEl = document.getElementById('adminCouriersList');
+      if (state.couriers.length === 0) {
+        couriersEl.innerHTML = `<p style="font-size:0.85rem; color:var(--text-muted);">لا يوجد مشتركو توصيل مسجلون بعد.</p>`;
+      } else {
+        couriersEl.innerHTML = state.couriers.map(c => `
+          <div class="admin-item">
+            <div>
+              <strong>🛵 ${c.name}</strong> — <strong>${c.wilayaLabel}</strong> | هاتف: <strong dir="ltr" style="color:var(--primary);">${c.phone}</strong><br>
+              <span style="color:var(--text-muted);">الوسيلة: ${c.vehicle} | النطاق: ${c.zone} | الأوقات: ${c.hours}</span>
+            </div>
+            <button type="button" class="btn" onclick="deleteCourier(${c.id})">حذف</button>
+          </div>
+        `).join('');
+      }
+
       const dishesEl = document.getElementById('adminDishesList');
       dishesEl.innerHTML = state.dishes.map(d => `
         <div class="admin-item">
-          <div>
-            <strong>${d.name_ar}</strong> (${d.wilaya}) — <strong>${d.price} DZD</strong><br>
-            <span style="color:var(--accent); font-weight:700;">معلومات الطباخة (سري):</span> ${d.cookName || d.chef_ar} | هاتف: <strong dir="ltr" style="color:var(--primary);">${d.cookPhone || '—'}</strong> | ملاحظة: ${d.cookNote || '—'}<br>
-            <span style="color:var(--text-muted);">الموقع: ${d.address || ''} (${d.lat}, ${d.lng})</span>
+          <div style="display:flex; align-items:center; gap:0.75rem; flex:1; min-width:220px;">
+            <img src="${d.img}" alt="${d.name_ar}" style="width:64px; height:64px; border-radius:10px; object-fit:cover; border:1px solid var(--border);" />
+            <div>
+              <strong>${d.name_ar}</strong> (${d.wilaya}) — <strong>${d.price} DZD</strong><br>
+              <span style="color:var(--accent); font-weight:700;">معلومات الطباخة (سري):</span> ${d.cookName || d.chef_ar} | هاتف: <strong dir="ltr" style="color:var(--primary);">${d.cookPhone || '—'}</strong> | ملاحظة: ${d.cookNote || '—'}<br>
+              <span style="color:var(--text-muted);">الموقع: ${d.address || ''} (${d.lat}, ${d.lng})</span>
+            </div>
           </div>
           <button type="button" class="btn" onclick="deleteDish(${d.id})">حذف</button>
         </div>
@@ -1486,6 +1699,14 @@
       alert(`تمت الموافقة. رقم الطباخة (${r.cookName}): ${r.cookPhone}`);
     }
 
+    function deleteCourier(id) {
+      if (!confirm('هل تريد حذف مشترك التوصيل هذا؟')) return;
+      state.couriers = state.couriers.filter(c => c.id !== id);
+      saveState();
+      renderAdminDashboard();
+      renderCourierDirectory();
+    }
+
     function deleteDish(id) {
       if (!confirm('هل تريد حذف هذا الطبق؟')) return;
       state.dishes = state.dishes.filter(d => d.id !== id);
@@ -1495,7 +1716,7 @@
     }
 
     function exportAdminJSON() {
-      const blob = new Blob([JSON.stringify({ dishes: state.dishes, phoneRequests: state.phoneRequests, orders: state.orders }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ dishes: state.dishes, couriers: state.couriers, phoneRequests: state.phoneRequests, orders: state.orders }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -1507,10 +1728,12 @@
     function switchRole(role) {
       document.getElementById('customerView').classList.toggle('hidden', role !== 'customer');
       document.getElementById('cookView').classList.toggle('hidden', role !== 'cook');
+      document.getElementById('courierView').classList.toggle('hidden', role !== 'courier');
       document.getElementById('adminView').classList.toggle('hidden', role !== 'admin');
 
       document.getElementById('tabCustomer').classList.toggle('active', role === 'customer');
       document.getElementById('tabCook').classList.toggle('active', role === 'cook');
+      document.getElementById('tabCourier').classList.toggle('active', role === 'courier');
       document.getElementById('tabAdmin').classList.toggle('active', role === 'admin');
 
       if (role === 'customer') {
@@ -1518,6 +1741,8 @@
         setTimeout(() => searchMap.invalidateSize(), 200);
       } else if (role === 'cook') {
         initCookMap();
+      } else if (role === 'courier') {
+        renderCourierDirectory();
       } else if (role === 'admin') {
         renderAdminDashboard();
       }
@@ -1725,6 +1950,7 @@
     applyTranslations();
     renderCategories();
     renderDishes();
+    renderCourierDirectory();
     updateCartSummary();
     updateAdminBadge();
   </script>
